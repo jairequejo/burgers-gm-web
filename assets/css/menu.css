@@ -145,9 +145,6 @@ img { display: block; max-width: 100%; }
 .order-methods img { width: 64px; height: 44px; object-fit: contain; }
 .order-methods [aria-pressed="true"] { background: #fff0d6; border-color: #b47635; box-shadow: inset 0 0 0 1px #b47635; }
 #pickupInfo a { color: var(--red-dark); }
-.footer-options { color: #f0dfd4; font-size: .85rem; }
-.footer-options summary, .footer-options a { padding: 12px 2px; cursor: pointer; }
-.footer-options a { display: inline-block; }
 #checkoutForm { display: grid; gap: 16px; margin-top: 18px; }
 #checkoutForm h3 { display: flex; align-items: center; gap: 12px; margin: 0; font: 700 2rem/1.05 var(--display); }
 #checkoutForm .delivery-icon { width: 54px; height: 40px; }
