@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#D92B2B">
+  <meta name="description" content="Sistema de gestión de pedidos, ventas e inventario de BURGER'S G&M.">
+  <title>Burger's G&amp;M | Portal del equipo (demo)</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/css/panel.css">
+</head>
+<body class="bg-light">
+  <section id="loginScreen" class="login-screen">
+    <div class="container">
+      <div class="row justify-content-center align-items-center min-vh-100 py-4">
+        <div class="col-12 col-lg-10 col-xl-9">
+          <div class="card login-card shadow-lg border-0 rounded-4 overflow-hidden">
+            <div class="row g-0">
+              <div class="col-lg-5 login-brand-panel">
+                <div class="login-brand-content">
+                  <img class="login-brand-logo" src="assets/images/logo-burgers-gm.png" alt="Logo de Burger's G&amp;M">
+                  <div class="mt-4 text-uppercase small fw-semibold login-kicker">Sabor que reúne</div>
+                  <h1 class="login-brand-title">BURGER'S<br><span>G&amp;M</span></h1>
+                  <p class="login-brand-copy">Tu equipo, tus pedidos y todo el sabor de Cajamarca en un solo lugar.</p>
+                  <div class="login-brand-location"><i class="bi bi-geo-alt-fill me-2"></i>Cajamarca, Perú</div>
+                </div>
+                <div class="login-decor login-decor-one"></div>
+                <div class="login-decor login-decor-two"></div>
+                <div class="login-food-icon"><i class="bi bi-egg-fried"></i></div>
+              </div>
+              <div class="col-lg-7">
+                <div class="login-form-panel">
+                  <div class="mb-4">
+                    <div class="eyebrow mb-2">PORTAL DEL EQUIPO</div>
+                    <h2 class="h3 fw-bold mb-2">Bienvenido/a</h2>
+                    <p class="text-secondary mb-0">Ingresa tus credenciales para continuar.</p>
+                  </div>
+                  <div id="loginError" class="alert alert-danger d-none" role="alert" aria-live="polite">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i><span id="loginErrorMessage">Usuario o contraseña incorrectos.</span>
+                  </div>
+                  <form id="loginForm" novalidate>
+                    <div class="mb-3">
+                      <label class="form-label fw-semibold small" for="loginUsername">Usuario</label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-person text-secondary"></i></span>
+                        <input class="form-control" id="loginUsername" name="username" autocomplete="username" placeholder="Tu usuario" required>
+                        <div class="invalid-feedback">Ingresa tu usuario.</div>
+                      </div>
+                    </div>
+                    <div class="mb-3">
+                      <label class="form-label fw-semibold small" for="loginPassword">Contraseña</label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-lock text-secondary"></i></span>
+                        <input class="form-control" id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+                        <button class="btn btn-outline-secondary password-toggle" type="button" id="togglePassword" aria-label="Mostrar contraseña" aria-pressed="false"><i class="bi bi-eye"></i></button>
+                        <div class="invalid-feedback">Ingresa tu contraseña.</div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small mb-4">
+                      <span class="text-secondary"><i class="bi bi-shield-lock me-1"></i>Acceso de demostración por rol</span>
+                      <span class="text-secondary">Demo: <strong>demo123</strong></span>
+                    </div>
+                    <button class="btn btn-primary btn-lg w-100 login-submit" type="submit">Iniciar sesión <i class="bi bi-arrow-right ms-2"></i></button>
+                  </form>
+                  <div class="login-role-section mt-4">
+                    <div class="d-flex align-items-center gap-2 mb-3"><span class="small fw-semibold text-secondary text-nowrap">Probar acceso por rol</span><span class="flex-grow-1 border-top"></span></div>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button class="btn btn-outline-secondary btn-sm role-test-button" type="button" data-demo-role="admin"><i class="bi bi-shield-check me-1"></i>Administrador</button>
+                      <button class="btn btn-outline-secondary btn-sm role-test-button" type="button" data-demo-role="waiter"><i class="bi bi-person-badge me-1"></i>Mesero</button>
+                      <button class="btn btn-outline-secondary btn-sm role-test-button" type="button" data-demo-role="cook"><i class="bi bi-fire me-1"></i>Cocinero</button>
+                      <button class="btn btn-outline-secondary btn-sm role-test-button" type="button" data-demo-role="delivery"><i class="bi bi-bicycle me-1"></i>Delivery</button>
+                    </div>
+                  </div>
+                  <div class="text-center text-secondary small mt-4"><a href="index.html">Ver carta pública</a> · Prototipo del equipo</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="appShell" class="app-shell d-none">
+  <nav class="navbar navbar-expand bg-white border-bottom fixed-top app-navbar">
+    <div class="container-fluid px-3 px-lg-4">
+      <button class="btn btn-light d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar" aria-label="Abrir menú">
+        <i class="bi bi-list fs-4"></i>
+      </button>
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2 me-auto" href="#" data-page="dashboard">
+        <img class="brand-logo" src="assets/images/logo-burgers-gm.png" alt="" width="35" height="35">
+        <span>BURGER'S <span class="brand-amp">G&amp;M</span></span>
+      </a>
+      <div class="d-flex align-items-center gap-2 gap-md-3">
+        <div class="text-secondary small d-none d-md-flex align-items-center gap-2">
+          <i class="bi bi-clock"></i><span id="liveClock">--:--:--</span>
+        </div>
+        <div class="vr d-none d-md-block"></div>
+        <div class="dropdown">
+          <button class="btn btn-white d-flex align-items-center gap-2 px-1 px-sm-2" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="avatar">GM</span>
+            <span class="text-start d-none d-sm-block">
+              <span class="d-block fw-semibold small text-dark" id="activeUser">Gabriela Mendoza</span>
+              <span class="badge rounded-pill role-badge" id="activeRole">Administrador</span>
+            </span>
+            <i class="bi bi-chevron-down small text-secondary"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
+            <li><div class="dropdown-item-text small text-secondary">Sesión iniciada</div></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><button class="dropdown-item text-danger" id="logoutButton"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <aside class="sidebar d-none d-lg-flex flex-column">
+    <div class="sidebar-label">MENÚ PRINCIPAL</div>
+    <nav id="desktopNavigation" class="nav flex-column gap-1" aria-label="Menú principal"></nav>
+    <div class="sidebar-bottom mt-auto">
+      <div class="location-card">
+        <div class="d-flex align-items-center gap-2 mb-1"><i class="bi bi-geo-alt-fill"></i><span class="fw-semibold small">Cajamarca, Perú</span></div>
+        <span class="text-secondary small">Sucursal principal</span>
+      </div>
+      <div class="small text-secondary mt-3">BURGER'S G&amp;M <span class="float-end">v1.0</span></div>
+    </div>
+  </aside>
+
+  <div class="offcanvas offcanvas-start mobile-sidebar" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+    <div class="offcanvas-header border-bottom">
+      <h5 class="offcanvas-title fw-bold" id="mobileSidebarLabel"><img class="brand-logo me-2" src="assets/images/logo-burgers-gm.png" alt="" width="35" height="35">BURGER'S G&amp;M</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column">
+      <div class="sidebar-label">MENÚ PRINCIPAL</div>
+      <nav id="mobileNavigation" class="nav flex-column gap-1" aria-label="Menú móvil"></nav>
+      <div class="sidebar-bottom mt-auto">
+        <div class="location-card">
+          <div class="d-flex align-items-center gap-2 mb-1"><i class="bi bi-geo-alt-fill"></i><span class="fw-semibold small">Cajamarca, Perú</span></div>
+          <span class="text-secondary small">Sucursal principal</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main class="main-content">
+    <div id="toastRegion" class="toast-container position-fixed top-0 end-0 p-3"></div>
+    <div id="appContent"></div>
+    <footer class="app-footer text-secondary small mt-5">© 2026 BURGER'S G&amp;M · Sistema de gestión · Cajamarca, Perú</footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  </div>
+  <div class="modal fade" id="stockIncidentModal" tabindex="-1" aria-labelledby="stockIncidentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="stockIncidentForm">
+        <div class="modal-header border-0 pb-0">
+          <div><div class="eyebrow text-danger">ALERTA DE COCINA</div><h2 class="modal-title h5 fw-bold" id="stockIncidentModalLabel">Reportar incidencia / stock</h2><div class="small text-secondary mt-1" id="incidentOrderLabel">Comanda</div></div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <label for="incidentIngredient" class="form-label fw-semibold small">Insumo crítico</label>
+          <select class="form-select mb-3" id="incidentIngredient" required>
+            <option value="">Selecciona el insumo</option>
+            <option>Pollo</option><option>Carne</option><option>Papas</option><option>Aceite</option><option>Gas</option>
+          </select>
+          <label for="incidentLevel" class="form-label fw-semibold small">Nivel de incidencia</label>
+          <select class="form-select mb-3" id="incidentLevel" required>
+            <option value="">Selecciona el nivel</option><option value="Stock bajo">Stock bajo</option><option value="Agotado">Agotado</option><option value="Falla / incidencia">Falla / incidencia</option>
+          </select>
+          <label for="incidentDetail" class="form-label fw-semibold small">Detalle</label>
+          <textarea class="form-control" id="incidentDetail" rows="3" maxlength="240" placeholder="Indica la cantidad faltante o describe la incidencia..." required></textarea>
+          <div class="form-text">El aviso quedará visible para el equipo en el monitor de cocina.</div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-send me-1"></i>Enviar alerta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="modal fade" id="purchaseReceiptModal" tabindex="-1" aria-labelledby="purchaseReceiptModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="purchaseReceiptForm">
+        <div class="modal-header border-0 pb-0">
+          <div><div class="eyebrow">INVENTARIO</div><h2 class="modal-title h5 fw-bold" id="purchaseReceiptModalLabel">Registrar compra / recepción</h2></div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <label for="purchaseIngredient" class="form-label fw-semibold small">Insumo recibido</label>
+          <select class="form-select mb-3" id="purchaseIngredient" required></select>
+          <div class="row g-3">
+            <div class="col-6"><label for="purchaseQuantity" class="form-label fw-semibold small">Cantidad recibida</label><input class="form-control" id="purchaseQuantity" type="number" min="0.01" step="0.01" required></div>
+            <div class="col-6"><label for="purchaseSupplier" class="form-label fw-semibold small">Proveedor</label><input class="form-control" id="purchaseSupplier" maxlength="80" placeholder="Nombre del proveedor"></div>
+          </div>
+          <fieldset class="mt-3">
+            <legend class="form-label fw-semibold small">Control de calidad</legend>
+            <div class="d-flex flex-wrap gap-3">
+              <div class="form-check"><input class="form-check-input" type="radio" name="purchaseQuality" id="qualityConforme" value="Conforme" required><label class="form-check-label" for="qualityConforme">Conforme</label></div>
+              <div class="form-check"><input class="form-check-input" type="radio" name="purchaseQuality" id="qualityReturn" value="No Conforme / Devolución" required><label class="form-check-label" for="qualityReturn">No Conforme / Devolución</label></div>
+            </div>
+            <div class="form-text">Solo las recepciones conformes incrementan las existencias.</div>
+          </fieldset>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Registrar recepción</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script src="assets/js/panel.js"></script>
+</body>
+</html>
