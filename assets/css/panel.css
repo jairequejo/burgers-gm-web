@@ -214,6 +214,26 @@ body {
   --bs-btn-hover-border-color: #D92B2B;
 }
 
+.login-submit, .role-test-button, .modal-footer .btn { border-radius: 999px; min-height: 44px; padding-inline: 18px; }
+.role-test-button { background: #fffaf2; border-color: #e3ceb4; color: #583a2e; }
+.form-control, .form-select { min-height: 44px; border-color: #d9d0c6; border-radius: 11px; }
+.form-control:focus, .form-select:focus { border-color: #b67a49; box-shadow: 0 0 0 .2rem #ffdfa980; }
+.login-form-panel .input-group:focus-within { outline: 3px solid #ffdfa9; border-radius: 10px; }
+.input-group > .input-group-text:first-child { border-radius: 10px 0 0 10px; }
+.modal-content { border-radius: 18px; }
+.modal-header, .modal-footer { background: #fffaf2; }
+.modal-header { border-radius: 18px 18px 0 0; }
+.modal-footer { border-radius: 0 0 18px 18px; }
+#purchaseReceiptForm .form-check { position: relative; padding: 0; margin: 0; }
+#purchaseReceiptForm .form-check-input { position: absolute; opacity: 0; margin: 0; }
+#purchaseReceiptForm .form-check-label { display: inline-flex; align-items: center; cursor: pointer; min-height: 44px; padding: 7px 13px; border: 1px solid #d9d0c6; border-radius: 12px; font-weight: 600; }
+#purchaseReceiptForm .form-check-input:checked + label { background: #ffe2b4; border-color: #ba895f; color: #67381d; }
+#purchaseReceiptForm .form-check-input:focus-visible + label { outline: 3px solid #b47740; outline-offset: 2px; }
+@media (max-width: 680px) {
+  .form-control, .form-select, .form-control-sm { font-size: 1rem; }
+  .modal-footer .btn { flex: 1 1 auto; }
+}
+
 @media print {
   @page { margin: 14mm; }
   body * { visibility: hidden !important; }

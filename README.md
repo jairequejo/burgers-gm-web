@@ -1,6 +1,8 @@
 # Burger's G&M: carta y prototipo del equipo
 
-Sitio estático para explorar la carta, armar un carrito de delivery y abrir un mensaje de pedido dirigido al WhatsApp de Burger's G&M. Incluye el panel de roles del ZIP original como **prototipo académico**.
+Sitio estático para explorar la carta, armar un pedido de recojo o delivery y abrir un mensaje de pedido dirigido al WhatsApp de Burger's G&M. Incluye el panel de roles del ZIP original como **prototipo académico**.
+
+[Carta pública para compartir por WhatsApp](https://jairequejo.github.io/burgers-gm-web/). La rama `gh-pages` contiene la copia publicada. La tarjeta de WhatsApp usa los metadatos Open Graph de `index.html` y la imagen `assets/images/carta-whatsapp.jpg`.
 
 ## Ejecutar
 
@@ -15,8 +17,8 @@ Abrir `http://localhost:8000/` para la carta pública y `http://localhost:8000/p
 ## Flujo de pedido
 
 1. El cliente filtra la carta y agrega productos al carrito.
-2. Ingresa nombre, celular, dirección, referencia opcional, forma de pago e indicaciones.
-3. El botón **Enviar pedido por WhatsApp** abre un chat con el número de pedidos **931 652 410** y el texto precargado. El cliente debe revisar y enviar el mensaje en WhatsApp; el sitio no lo envía automáticamente.
+2. Pulsa **Confirmar**, elige **Recoger en el local** o **Delivery** e ingresa nombre y celular. Para delivery, puede escribir una dirección o usar su ubicación actual. Si elige la ubicación, el navegador solicita permiso y el mensaje incluye un enlace al punto en Google Maps. También puede añadir una referencia, la forma de pago e indicaciones.
+3. El botón **Continuar a WhatsApp** abre un chat con el número de pedidos **931 652 410** y el texto precargado. El cliente debe revisar y enviar el mensaje en WhatsApp; el sitio no lo envía automáticamente.
 
 El carrito se conserva en el almacenamiento local del navegador. Los datos personales del formulario no se guardan. El subtotal es **referencial**: el costo de delivery, la disponibilidad y el precio final los confirma el local. La promoción 2×1 de martes y jueves se presenta para consulta; no se calcula un descuento automático.
 

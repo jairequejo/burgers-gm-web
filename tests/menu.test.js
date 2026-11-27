@@ -61,3 +61,25 @@ test("cada plato tiene una imagen local disponible y las hamburguesas tienen im�
   const burgers = catalog.filter((item) => item.category === "Hamburguesas");
   assert.equal(new Set(burgers.map((item) => item.image)).size, burgers.length);
 });
+
+test("el cliente puede enviar solo su punto GPS o solo su dirección", () => {
+  const cart = [{ id: catalog[0].id, quantity: 1 }];
+  const contact = { name: "Ana", phone: "987654321" };
+  const location = { latitude: -7.16, longitude: -78.5 };
+  const message = formatOrderMessage(cart, { ...contact, location, address: "Dirección anterior" });
+  assert.match(message, /maps\/search\/\?api=1&query=-7\.160000,-78\.500000/);
+  assert.doesNotMatch(message, /Dirección anterior/);
+  assert.doesNotMatch(formatOrderMessage(cart, { ...contact, address: "Calle 123" }), /maps\/search/);
+  assert.throws(() => formatOrderMessage(cart, { ...contact, location: { latitude: 91, longitude: 0 } }));
+});
+
+test("el recojo pide hora en el local y omite los datos del reparto", () => {
+  const cart = [{ id: catalog[0].id, quantity: 2 }];
+  const customer = { method: "pickup", name: "Ana", phone: "987654321" };
+  assert.match(formatOrderMessage(cart, customer), /hora de recojo/);
+  const message = formatOrderMessage(cart, { ...customer, address: "Dirección anterior",
+    reference: "Referencia anterior", location: { latitude: -7, longitude: -78 } });
+  assert.match(message, /2 x Hamburguesa clásica/);
+  assert.doesNotMatch(message, /delivery|Dirección anterior|Referencia anterior|google.com/i);
+  assert.throws(() => formatOrderMessage(cart, { ...customer, phone: "" }));
+});

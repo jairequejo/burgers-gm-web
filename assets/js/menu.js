@@ -32,21 +32,31 @@ function cartTotalLabel(cart) {
   return amount > 0 ? `${soles(amount)} + por confirmar` : "Por confirmar";
 }
 
+function mapLink(point) {
+  if (!point || !Number.isFinite(point.latitude) || Math.abs(point.latitude) > 90
+    || !Number.isFinite(point.longitude) || Math.abs(point.longitude) > 180) return "";
+  return `https://www.google.com/maps/search/?api=1&query=${point.latitude.toFixed(6)},${point.longitude.toFixed(6)}`;
+}
+
 export function formatOrderMessage(cart, details) {
   const items = sanitizeCart(cart);
   if (!items.length) throw new Error("El carrito está vacío.");
   const name = cleanLine(details.name);
   const phone = cleanLine(details.phone);
   const address = cleanLine(details.address);
-  if (!name || !/^9\d{8}$/.test(phone) || !address) throw new Error("Completa tus datos de entrega.");
+  const pickup = details.method === "pickup";
+  const locationUrl = pickup ? "" : mapLink(details.location);
+  if (!name || !/^9\d{8}$/.test(phone) || (!pickup && !address && !locationUrl)) throw new Error("Completa tus datos de entrega.");
   const lines = [
-    "Solicitud de pedido delivery - Burger's G&M",
+    pickup ? "Solicitud de recojo en el local - Burger's G&M" : "Solicitud de pedido delivery - Burger's G&M",
     "Cliente: " + name,
-    "Celular: " + phone,
-    "Dirección: " + address
+    "Celular: " + phone
   ];
-  const reference = cleanLine(details.reference);
-  if (reference) lines.push("Referencia: " + reference);
+  if (!pickup) {
+    lines.push(locationUrl ? "Ubicación de entrega: " + locationUrl : "Dirección: " + address);
+    const reference = cleanLine(details.reference);
+    if (reference) lines.push("Referencia: " + reference);
+  }
   lines.push("", "Productos:");
   for (const { id, quantity } of items) {
     const item = byId.get(id);
@@ -57,12 +67,13 @@ export function formatOrderMessage(cart, details) {
       ? `Subtotal de productos con precio publicado: ${soles(cartSubtotal(items))}`
       : "Subtotal: por confirmar"
     : `Subtotal referencial: ${soles(cartSubtotal(items))}`);
-  lines.push("Costo de delivery: por confirmar");
+  if (!pickup) lines.push("Costo de delivery: por confirmar");
   lines.push("Forma de pago: " + cleanLine(details.payment || "Por coordinar"));
   const notes = cleanLine(details.notes);
   if (notes) lines.push("Indicaciones: " + notes);
   if (details.askPromo) lines.push("Consulta: confirmar si aplica la promoción 2x1 de martes y jueves.");
-  lines.push("Por favor, confirmen disponibilidad, precio final y tiempo de entrega.");
+  lines.push(pickup ? "Por favor, confirmen disponibilidad, precio final y hora de recojo."
+    : "Por favor, confirmen disponibilidad, precio final y tiempo de entrega.");
   return lines.join("\n");
 }
 
@@ -93,11 +104,108 @@ if (typeof document !== "undefined") {
   let opener = null;
   let feedbackTimer;
 
+  let deliveryPoint = null;
+  let locationRequest = 0;
+  let locating = false;
+
+  function setDeliveryMode(useLocation, message = "") {
+    $("manualMode").setAttribute("aria-pressed", String(!useLocation));
+    $("locateMe").setAttribute("aria-pressed", String(useLocation));
+    $("manualAddress").hidden = useLocation;
+    $("deliveryAddress").disabled = useLocation;
+    $("deliveryAddress").required = !useLocation;
+    $("locationStatus").textContent = message;
+    $("locationPreview").hidden = !deliveryPoint;
+    if (deliveryPoint) $("locationPreview").href = mapLink(deliveryPoint);
+    else $("locationPreview").removeAttribute("href");
+  }
+
+  function useManualAddress(message = "") {
+    locationRequest++;
+    locating = false;
+    deliveryPoint = null;
+    setDeliveryMode(false, message);
+  }
+
+  $("manualMode").addEventListener("click", () => {
+    useManualAddress();
+    $("deliveryAddress").focus();
+  });
+  $("locateMe").addEventListener("click", () => {
+    if (locating) return;
+    if (!window.isSecureContext || !navigator.geolocation) {
+      useManualAddress("Este navegador no puede obtener tu ubicación. Escribe la dirección de entrega.");
+      return;
+    }
+    locating = true;
+    deliveryPoint = null;
+    const request = ++locationRequest;
+    setDeliveryMode(true, "Buscando tu ubicación. Acepta el permiso del navegador o elige escribir la dirección.");
+    $("checkoutError").hidden = true;
+    navigator.geolocation.getCurrentPosition((position) => {
+      if (request !== locationRequest) return;
+      locating = false;
+      const { latitude, longitude } = position.coords;
+      deliveryPoint = { latitude, longitude };
+      if (!mapLink(deliveryPoint)) {
+        useManualAddress("No se obtuvo un punto válido. Escribe tu dirección o vuelve a intentarlo.");
+        return;
+      }
+      setDeliveryMode(true, "Ubicación lista. Se incluirá un enlace al punto en tu mensaje de WhatsApp.");
+    }, (error) => {
+      if (request !== locationRequest) return;
+      useManualAddress(error.code === 1
+        ? "Permiso de ubicación denegado. Puedes continuar escribiendo la dirección."
+        : "No pudimos ubicarte. Escribe tu dirección o vuelve a intentarlo.");
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  });
+
+  let orderMethod = null;
+  const methodButtons = document.querySelectorAll("[data-method]");
+
+  function chooseMethod(method) {
+    orderMethod = method;
+    if (method !== "delivery" && (locating || deliveryPoint)) useManualAddress();
+    for (const button of methodButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.method === method));
+    }
+    $("pickupInfo").hidden = method !== "pickup";
+    $("deliveryFields").hidden = method !== "delivery";
+    $("deliveryFields").disabled = method !== "delivery";
+    form.hidden = !method;
+    $("checkoutError").hidden = true;
+  }
+
+  function showReview() {
+    $("cartReview").hidden = false;
+    $("orderOptions").hidden = true;
+    $("clearCart").hidden = !cart.length;
+    chooseMethod(null);
+    drawer.scrollTop = 0;
+  }
+
+  $("confirmCart").addEventListener("click", () => {
+    if (!cart.length) return;
+    $("cartReview").hidden = true;
+    $("clearCart").hidden = true;
+    $("orderOptions").hidden = false;
+    drawer.scrollTop = 0;
+    $("orderOptionsTitle").focus();
+  });
+  $("backToCart").addEventListener("click", () => {
+    showReview();
+    $("confirmCart").focus();
+  });
+  for (const button of methodButtons) {
+    button.addEventListener("click", () => chooseMethod(button.dataset.method));
+  }
+
   function openCart(trigger) {
     if (drawer.open) return;
     clearTimeout(feedbackTimer);
     $("cartFeedback").textContent = "";
     opener = trigger;
+    showReview();
     drawer.showModal();
     document.body.classList.add("cart-open");
     $("closeCart").focus();
@@ -114,6 +222,7 @@ if (typeof document !== "undefined") {
     if (event.target === drawer && event.clientX < drawer.getBoundingClientRect().left) drawer.close();
   });
   drawer.addEventListener("close", () => {
+    if (locating) useManualAddress();
     document.body.classList.remove("cart-open");
     (opener && !opener.hidden ? opener : document.querySelector(".header-cart")).focus({ preventScroll: true });
     if (location.hash === "#carrito") history.replaceState(null, "", location.pathname + location.search);
@@ -227,7 +336,7 @@ if (typeof document !== "undefined") {
     $("mobileCartBar").hidden = count === 0;
     $("mobileCartBar").setAttribute("aria-label", `Ver carrito, ${count} ${count === 1 ? "producto" : "productos"}`);
     $("cartEmpty").hidden = count > 0;
-    form.hidden = count === 0;
+    if (!count) showReview();
     document.querySelector(".cart-summary").hidden = count === 0;
     $("clearCart").hidden = count === 0;
     $("checkoutButton").disabled = count === 0;
@@ -263,7 +372,13 @@ if (typeof document !== "undefined") {
       remove.textContent = "Eliminar";
       remove.dataset.removeId = id;
       remove.setAttribute("aria-label", `Eliminar ${item.name} del carrito`);
-      row.append(name, price, controls, remove);
+      const photo = document.createElement("img");
+      photo.className = "cart-photo";
+      photo.src = item.image;
+      photo.alt = "";
+      photo.width = 88;
+      photo.height = 88;
+      row.append(photo, name, price, controls, remove);
       cartItems.append(row);
     }
     persist();
@@ -334,14 +449,22 @@ if (typeof document !== "undefined") {
     const error = $("checkoutError");
     error.hidden = true;
     if (!cart.length) { error.textContent = "Agrega al menos un producto."; error.hidden = false; return; }
+    if (!orderMethod || $("orderOptions").hidden) return;
+    if (locating) {
+      $("locationStatus").textContent = "Aún estamos buscando tu ubicación. Espera un momento o elige escribir la dirección.";
+      $("locateMe").focus();
+      return;
+    }
     if (!form.reportValidity()) return;
     try {
       const message = formatOrderMessage(cart, {
         name: $("customerName").value,
         phone: $("customerPhone").value,
-        address: $("deliveryAddress").value,
+        method: orderMethod,
+        address: deliveryPoint ? "" : $("deliveryAddress").value,
+        location: deliveryPoint,
         reference: $("addressReference").value,
-        payment: $("paymentMethod").value,
+        payment: form.elements.payment.value,
         notes: $("orderNotes").value,
         askPromo: $("askPromo").checked
       });
