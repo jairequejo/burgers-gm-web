@@ -12,7 +12,7 @@ Desde esta carpeta:
 python -m http.server 8000
 ```
 
-Abrir `http://localhost:8000/` para la carta pública y `http://localhost:8000/panel.html` para el panel de demostración. No hay dependencias que instalar. Para comprobar la lógica del carrito: `npm test`.
+Abrir `http://localhost:8000/` para la carta pública y `http://localhost:8000/equipo/` para el panel de demostración. No hay dependencias que instalar. Para comprobar la lógica del carrito: `npm test`.
 
 ## Flujo de pedido
 
@@ -36,6 +36,6 @@ La portada permite comparar y agregar tres hamburguesas destacadas. La galería 
 
 ## Alcance del panel
 
-`panel.html` conserva y mejora el demo de roles **Administrador**, **Mesero**, **Cocinero** y **Delivery**. El rol Delivery ve las entregas asignadas que están listas, puede marcar **En camino**, confirmar **Entregado y cobrado** y reportar una incidencia. El acceso con `demo123` es **solo una simulación en el navegador**: no hay autenticación real, servidor, base de datos ni sincronización con el carrito o WhatsApp. Los cambios del panel se pierden al recargar.
+El [portal del equipo](https://jairequejo.github.io/burgers-gm-web/equipo/) tiene acceso por enlace directo. La ruta anterior `panel.html` redirige a `equipo/`. El portal conserva y mejora el demo de roles **Administrador**, **Mesero**, **Cocinero** y **Delivery**. El rol Delivery ve las entregas asignadas que están listas, puede marcar **En camino**, confirmar **Entregado y cobrado** y reportar una incidencia. El acceso con `demo123` es **solo una simulación en el navegador**: no hay autenticación real, servidor, base de datos ni sincronización con el carrito o WhatsApp. Los cambios del panel se pierden al recargar.
 
 Este repositorio no incluye los documentos académicos del equipo ni la configuración local `.vscode/launch.json` del ZIP original, que contenía una ruta de otra computadora.
