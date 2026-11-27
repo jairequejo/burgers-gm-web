@@ -2,7 +2,7 @@
 
 Sitio estático para explorar la carta, armar un pedido de recojo o delivery y abrir un mensaje de pedido dirigido al WhatsApp de Burger's G&M. Incluye el panel de roles del ZIP original como **prototipo académico**.
 
-[Carta pública para compartir por WhatsApp](https://jairequejo.github.io/burgers-gm-web/). La rama `gh-pages` contiene la copia publicada. La tarjeta de WhatsApp usa los metadatos Open Graph de `index.html` y la imagen `assets/images/carta-whatsapp.jpg`.
+[Carta pública para compartir por WhatsApp](https://jairequejo.github.io/burgers-gm-web/#carta) · [Código QR del menú](assets/images/menu-qr.png). La rama `gh-pages` contiene la copia publicada. La tarjeta de WhatsApp usa los metadatos Open Graph de `index.html` y la imagen `assets/images/carta-whatsapp.jpg`.
 
 ## Ejecutar
 
