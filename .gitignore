@@ -7,3 +7,6 @@ node_modules/
 !.env.example
 coverage/
 *.log
+# PNG de trabajo; las versiones WebP usadas por el sitio están en assets/images/web/.
+assets/images/products/
+assets/images/hero-burger.png

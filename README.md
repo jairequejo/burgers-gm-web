@@ -23,10 +23,14 @@ El carrito se conserva en el almacenamiento local del navegador. Los datos perso
 ## Datos y fuentes
 
 - El número de pedidos, el número opcional y la promoción se transcribieron de la imagen proporcionada por el usuario.
-- Productos y precios referenciales: [carta de Burger's G&M en Rappi](https://www.rappi.com.pe/restaurantes/100952-burgers-gym). La foto antigua compartida muestra otros importes. Antes de usar el sitio para ventas reales, el negocio debe confirmar y actualizar `assets/js/catalog.js`.
+- Los 90 productos, categorías, detalles y precios legibles provienen de las dos imágenes del menú entregadas por el usuario, conservadas en `assets/references/`. Cuatro artículos tienen precio «Por confirmar» porque el importe no se puede leer o no aparece. El negocio debe confirmar vigencia, disponibilidad y total antes de preparar el pedido.
 - La organización de categorías y el carrito se inspiraron en las experiencias de [Bembos](https://www.bembos.com.pe/menu), [Al Paso](https://prueba.polloyhamburguesa.com/) y [Big Jack](https://bigjack.vercel.app/). La carta, el código y el diseño de este repositorio son propios.
 - El enlace de pedido sigue el [formato oficial de WhatsApp](https://faq.whatsapp.com/5913398998672934/) `wa.me/<número>?text=<mensaje codificado>`.
-- El logo fue entregado por el usuario y está en `assets/images/logo-burgers-gm.png`.
+- El logo y las fotografías reales del local y de las hamburguesas fueron entregados por el usuario. Las imágenes de los productos son ilustraciones generadas con IA y no fotografías de los platos servidos por el negocio.
+
+## Añadir fotografías
+
+La portada permite comparar y agregar tres hamburguesas destacadas. La galería muestra fotos reales del local y de las hamburguesas servidas. Hay 26 imágenes ilustrativas: una por cada una de las 14 hamburguesas y 12 representaciones de otras familias. Varias opciones comparten una imagen referencial hasta recibir fotos individuales del negocio. Consulta [la guía de imágenes](assets/images/README.md) para sustituirlas.
 
 ## Alcance del panel
 

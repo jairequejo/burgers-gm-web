@@ -1,18 +1,24 @@
 import test from "node:test";
+import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { catalog, ORDER_PHONE } from "../assets/js/catalog.js";
 import { sanitizeCart, cartSubtotal, formatOrderMessage } from "../assets/js/menu.js";
 
 test("la carta tiene productos y un teléfono peruano para pedidos", () => {
-  assert.ok(catalog.length >= 60);
+  assert.equal(catalog.length, 90);
   assert.match(ORDER_PHONE, /^519\d{8}$/);
-  assert.ok(catalog.every((item) => item.price > 0 && item.name && item.category));
+  assert.equal(new Set(catalog.map((item) => item.id)).size, catalog.length);
+  assert.ok(catalog.every((item) => (item.price === null || item.price > 0) && item.name && item.category));
+  assert.equal(catalog.find((item) => item.name === "Hamburguesa clásica").price, 7.90);
+  assert.equal(catalog.find((item) => item.name === "Hamburguesa G&M").price, 29.90);
+  assert.equal(catalog.find((item) => item.name === "Ensalada de frutas especial").price, null);
 });
 
 test("el carrito descarta datos ajenos al catálogo y limita cantidades", () => {
   const id = catalog[0].id;
   assert.deepEqual(sanitizeCart([{ id, quantity: 2 }, { id, quantity: 120 }, { id: "missing", quantity: 1 }, { id, quantity: -4 }]), [{ id, quantity: 99 }]);
   assert.equal(cartSubtotal([{ id, quantity: 2 }]), catalog[0].price * 2);
+  assert.deepEqual(sanitizeCart([{ id: "item-1", quantity: 1 }]), []);
 });
 
 test("el mensaje de WhatsApp muestra el pedido sin emojis y con precio referencial", () => {
@@ -20,8 +26,8 @@ test("el mensaje de WhatsApp muestra el pedido sin emojis y con precio referenci
     name: "Ana Pérez", phone: "987654321", address: "Jr. Ejemplo 123",
     reference: "Frente al parque", payment: "Efectivo", notes: "Sin cebolla", askPromo: true
   });
-  assert.match(message, /2 x Hamburguesa clásica - S\/ 20\.00/);
-  assert.match(message, /Subtotal referencial: S\/ 20\.00/);
+  assert.match(message, /2 x Hamburguesa clásica - S\/ 15\.80/);
+  assert.match(message, /Subtotal referencial: S\/ 15\.80/);
   assert.match(message, /Costo de delivery: por confirmar/);
   assert.match(message, /Dirección: Jr\. Ejemplo 123/);
   assert.match(message, /promoción 2x1/);
@@ -29,8 +35,29 @@ test("el mensaje de WhatsApp muestra el pedido sin emojis y con precio referenci
   assert.equal(decodeURIComponent(encodeURIComponent(message)), message);
 });
 
+test("un producto sin precio se puede consultar sin inventar un importe", () => {
+  const known = catalog.find((item) => item.name === "Hamburguesa clásica");
+  const unknown = catalog.find((item) => item.name === "Gaseosas");
+  const cart = [{ id: known.id, quantity: 1 }, { id: unknown.id, quantity: 2 }];
+  assert.equal(cartSubtotal(cart), 7.90);
+  const message = formatOrderMessage(cart, {
+    name: "Ana", phone: "987654321", address: "Jr. Ejemplo 123"
+  });
+  assert.match(message, /2 x Gaseosas - precio por confirmar/);
+  assert.match(message, /Subtotal de productos con precio publicado: S\/ 7\.90/);
+  assert.doesNotMatch(message, /NaN|S\/ 0\.00/);
+});
+
 test("no permite crear un mensaje sin dirección o celular válido", () => {
   const cart = [{ id: catalog[0].id, quantity: 1 }];
   assert.throws(() => formatOrderMessage(cart, { name: "Ana", phone: "123", address: "Cajamarca" }));
   assert.throws(() => formatOrderMessage(cart, { name: "Ana", phone: "987654321", address: "" }));
+});
+
+test("cada plato tiene una imagen local disponible y las hamburguesas tienen imágenes distintas", () => {
+  for (const item of catalog) {
+    assert.ok(item.image && existsSync(new URL("../" + item.image, import.meta.url)), item.name);
+  }
+  const burgers = catalog.filter((item) => item.category === "Hamburguesas");
+  assert.equal(new Set(burgers.map((item) => item.image)).size, burgers.length);
 });

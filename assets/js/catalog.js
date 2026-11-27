@@ -1,89 +1,159 @@
-// Carta referencial publicada en Rappi. Confirma precios y disponibilidad con el local.
-// Fuente: https://www.rappi.com.pe/restaurantes/100952-burgers-gym
+// Carta fotografiada de Burger's G&M. Confirma precios y disponibilidad con el local.
+// Los precios ilegibles o ausentes en la foto se representan con null.
 export const ORDER_PHONE = "51931652410";
 
 const rows = [
-  ["Hamburguesas", "Hamburguesa clásica", 10, "Carne, lechuga, tomate y cebolla."],
-  ["Hamburguesas", "Hamburguesa urbana", 12, "Carne, huevo frito, lechuga y tomate."],
-  ["Hamburguesas", "Hamburguesa cheese", 13, "Carne, queso, lechuga y tomate."],
-  ["Hamburguesas", "Choriburguer", 13, "Carne, chorizo, lechuga y tomate."],
-  ["Hamburguesas", "Hamburguesa a lo pobre", 14, "Carne, huevo frito y plátano."],
-  ["Hamburguesas", "Hamburguesa royal", 14, "Carne, huevo y queso."],
-  ["Hamburguesas", "Hamburguesa americana", 15, "Carne, queso y jamón."],
-  ["Hamburguesas", "Hamburguesa cajamarquina", 16, "Carne, huevo frito, jamón y queso."],
-  ["Hamburguesas", "Hamburguesa extra", 17, "Carne, tocino, queso y huevo frito."],
-  ["Hamburguesas", "Hamburguesa suprema", 17, "Carne, tocino, plátano y queso."],
-  ["Hamburguesas", "Hamburguesa hawaiana", 17, "Carne, piña, jamón y queso."],
-  ["Hamburguesas", "Hamburguesa mixta", 20, "Carne, chorizo, tocino, huevo y queso."],
-  ["Hamburguesas", "Hamburguesa salvaje", 25, "Carne, queso, tocino, huevo, jamón, chorizo y piña."],
-  ["Hamburguesas", "Hamburguesa G y M", 32, "La especial de la casa."],
-  ["Salchipapas", "Salchipapa clásica", 10, "Papas fritas con salchicha."],
-  ["Salchipapas", "Choripapa", 12, "Papas fritas con chorizo."],
-  ["Salchipapas", "Chorihuevo", 14, "Papas fritas, chorizo y huevo frito."],
-  ["Salchipapas", "Salchipapa a lo pobre", 14, "Papas fritas, salchicha, huevo y plátano."],
-  ["Salchipapas", "Ranchera", 14, "Papas fritas, hot dog, huevo y tocino."],
-  ["Salchipapas", "Salchipollo", 17, "Papas fritas, pollo y hot dog."],
-  ["Salchipapas", "Salchipapa especial", 22, "Pollo, chorizo, hot dog, huevo, tocino y papas."],
-  ["Alitas", "Alitas BBQ (4 piezas)", 15, "Cuatro piezas con salsa BBQ."],
-  ["Alitas", "Alitas de maracuyá (4 piezas)", 15, "Cuatro piezas con salsa de maracuyá."],
-  ["Alitas", "Alitas picantes (4 piezas)", 15, "Cuatro piezas picantes."],
-  ["Alitas", "Alitas acevichadas (4 piezas)", 15, "Cuatro piezas con salsa acevichada."],
-  ["Pollo broaster", "Broaster y papas fritas", 11, "Pollo broaster con papas fritas."],
-  ["Pollo broaster", "Broaster y chaufa", 11, "Pollo broaster con arroz chaufa."],
-  ["Pollo broaster", "Mostrito", 14, "Pollo broaster, arroz chaufa y papas fritas."],
-  ["Sándwiches", "Pan con queso", 5, "Queso fresco en pan."],
-  ["Sándwiches", "Pan con huevo", 5, "Huevo frito en pan."],
-  ["Sándwiches", "Choripán", 7, "Chorizo en pan."],
-  ["Sándwiches", "Jamón con queso", 8, "Jamón y queso fundido."],
-  ["Sándwiches", "Hot dog con huevo", 8, "Hot dog con huevo frito."],
-  ["Sándwiches", "Pollo deshilachado", 10, "Sándwich de pollo deshilachado."],
-  ["Chaufa", "Chaufa de pollo", 11, "Arroz chaufa con pollo."],
-  ["Chaufa", "Chaufa y hot dog", 13, "Chaufa con hot dog."],
-  ["Chaufa", "Chaufa y chorizo", 14, "Chaufa con chorizo."],
-  ["Chaufa", "Chaufa a lo pobre", 16, "Chaufa con plátano y huevo frito."],
-  ["Chaufa", "Chaufa, chorizo y hot dog", 18, "Chaufa con chorizo y hot dog."],
-  ["Filetes de pollo", "Sándwich de filete de pollo", 12, "Filete de pollo en pan."],
-  ["Filetes de pollo", "Filete de pollo a lo pobre", 16, "Filete de pollo a lo pobre."],
-  ["Filetes de pollo", "Filete de pollo royal", 16, "Filete de pollo royal."],
-  ["Filetes de pollo", "Filete de pollo hawaiano", 19, "Filete de pollo hawaiano."],
-  ["Ensaladas de frutas", "Ensalada de frutas simple", 10, "Frutas, yogurt y algarrobina."],
-  ["Ensaladas de frutas", "Ensalada de frutas especial", 14, "Frutas variadas, yogurt y algarrobina."],
-  ["Bebidas", "Chicha morada", 5, "Bebida de maíz morado."],
-  ["Bebidas", "Limonada", 7, "Limonada fresca."],
-  ["Bebidas", "Maracuyá", 8, "Refresco de maracuyá."],
-  ["Bebidas", "Piña", 8, "Refresco de piña."],
-  ["Bebidas", "Bebida caliente", 5, "Consulta sabores disponibles."],
-  ["Jugos", "Jugo de piña", 7, ""],
-  ["Jugos", "Jugo de tuna", 9, ""],
-  ["Jugos", "Jugo surtido", 10, ""],
-  ["Jugos", "Jugo de fresa", 10, ""],
-  ["Jugos", "Jugo de arándano", 10, ""],
-  ["Jugos", "Jugo de naranja", 7, ""],
-  ["Jugos", "Jugo de papaya", 7, ""],
-  ["Batidos", "Batido de mango con leche", 13, ""],
-  ["Batidos", "Batido de lúcuma con leche", 13, ""],
-  ["Batidos", "Batido especial", 14, ""],
-  ["Batidos", "Batido de papaya con leche", 10, ""],
-  ["Batidos", "Batido de plátano con leche", 10, ""],
-  ["Batidos", "Batido de fresa con leche", 12, ""],
-  ["Batidos", "Batido de arándano con leche", 13, ""],
-  ["Extras", "Tocino", 4, "Agregado para tu pedido."],
-  ["Extras", "Jamón", 3, "Agregado para tu pedido."],
-  ["Extras", "Chorizo", 5, "Agregado para tu pedido."],
-  ["Extras", "Filete", 9, "Agregado para tu pedido."],
-  ["Extras", "Papas", 7, "Agregado para tu pedido."],
-  ["Extras", "Huevo", 3, "Agregado para tu pedido."],
-  ["Extras", "Queso", 4, "Agregado para tu pedido."],
-  ["Extras", "Plátano", 3, "Agregado para tu pedido."],
-  ["Extras", "Hot dog", 4, "Agregado para tu pedido."]
+  // Hamburguesas: lechuga, tomate y papas fritas o al hilo en todas las opciones.
+  ["Hamburguesas", "Hamburguesa clásica", 7.90, "Hamburguesa, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa urbana", 9.50, "Hamburguesa, huevo, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa cheese", 10.50, "Hamburguesa, queso, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Choriburguer", 10.90, "Hamburguesa, chorizo, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa a lo pobre", 11.50, "Hamburguesa, huevo, plátano, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa royal", 11.90, "Hamburguesa, huevo, queso, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa americana", 12.50, "Hamburguesa, queso, jamón, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa cajamarquina", 13.90, "Hamburguesa, huevo, jamón, queso, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa extra", 14.50, "Hamburguesa, tocino, queso, huevo, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa suprema", 14.90, "Hamburguesa, tocino, plátano, queso, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa hawaiana", 15.00, "Hamburguesa, piña, jamón, queso, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa mixta", 17.50, "Hamburguesa, chorizo, tocino, huevo, queso, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa salvaje", 23.00, "Hamburguesa, queso, tocino, huevo, jamón, chorizo, piña, lechuga, tomate y papas fritas o al hilo."],
+  ["Hamburguesas", "Hamburguesa G&M", 29.90, "Doble hamburguesa, queso, tocino, huevo, plátano, chorizo, piña, lechuga, tomate y papas fritas o al hilo."],
+
+  ["Sándwiches", "Pan con queso", 3.00, "Pan con queso."],
+  ["Sándwiches", "Pan con huevo", 3.00, "Pan con huevo."],
+  ["Sándwiches", "Choripán", 5.00, "Pan con chorizo."],
+  ["Sándwiches", "Jamón con queso", 5.90, "Pan con jamón y queso."],
+  ["Sándwiches", "Hot dog con huevo", 5.90, "Pan con hot dog y huevo."],
+  ["Sándwiches", "Pollo deshilachado", 7.90, "Sándwich de pollo deshilachado. Ingredientes adicionales por confirmar."],
+  ["Filetes de pollo", "Filete de pollo", 9.90, "Con lechuga, tomate y papas fritas o al hilo."],
+  ["Filetes de pollo", "Filete de pollo a lo pobre", 13.90, "Con plátano, huevo, lechuga, tomate y papas fritas o al hilo."],
+  ["Filetes de pollo", "Filete de pollo royal", 14.00, "Con queso, huevo, lechuga, tomate y papas fritas o al hilo."],
+  ["Filetes de pollo", "Filete de pollo hawaiano", 16.90, "Con piña, jamón, queso, huevo, lechuga, tomate y papas fritas o al hilo."],
+
+  // Dos precios de papas y chaufa: la carta no distingue los tamaños.
+  ["Extras", "Huevo", 2.00, "Extra para agregar a tu pedido."],
+  ["Extras", "Plátano", 2.50, "Extra para agregar a tu pedido."],
+  ["Extras", "Jamón", 2.50, "Extra para agregar a tu pedido."],
+  ["Extras", "Queso", 3.00, "Extra para agregar a tu pedido."],
+  ["Extras", "Tocino", 3.00, "Extra para agregar a tu pedido."],
+  ["Extras", "Papas (opción de S/ 5.00)", 5.00, "Presentación por confirmar con el local."],
+  ["Extras", "Papas (opción de S/ 10.00)", 10.00, "Presentación por confirmar con el local."],
+  ["Extras", "Hot dog", 3.00, "Extra para agregar a tu pedido."],
+  ["Extras", "Chorizo", 3.50, "Extra para agregar a tu pedido."],
+  ["Extras", "Piña", 3.00, "Extra para agregar a tu pedido."],
+  ["Extras", "Carne", 6.00, "Extra para agregar a tu pedido."],
+  ["Extras", "Filete", 6.90, "Extra para agregar a tu pedido."],
+  ["Extras", "Chaufa (opción de S/ 5.00)", 5.00, "Presentación por confirmar con el local."],
+  ["Extras", "Chaufa (opción de S/ 10.00)", 10.00, "Presentación por confirmar con el local."],
+
+  ["Pollo broaster", "Broaster con papas fritas", 9.00, "Pollo broaster con papas fritas."],
+  ["Pollo broaster", "Broaster con chaufa", 9.00, "Pollo broaster con arroz chaufa."],
+  ["Pollo broaster", "Broaster con chaufa y papas", 12.00, "Pollo broaster con chaufa y papas fritas."],
+  ["Chaufa", "Chaufa de pollo", 9.00, "Arroz chaufa de pollo."],
+  ["Chaufa", "Chaufa de pollo con hot dog", 11.00, "Arroz chaufa de pollo con hot dog."],
+  ["Chaufa", "Chaufa de pollo con chorizo", 12.00, "Arroz chaufa de pollo con chorizo."],
+  ["Chaufa", "Chaufa a lo pobre", 14.00, "Con huevo y plátano."],
+  ["Chaufa", "Chaufa de pollo con chorizo y hot dog", 16.00, "Arroz chaufa de pollo con chorizo y hot dog."],
+
+  ["Salchipapas", "Salchipapa clásica", 7.50, "Hot dog y ensalada."],
+  ["Salchipapas", "Choripapa", 10.00, "Chorizo y ensalada."],
+  ["Salchipapas", "Chorihuevo", 11.90, "Chorizo, huevo y ensalada."],
+  ["Salchipapas", "Salchipapa a lo pobre", 11.50, "Huevo, plátano y ensalada."],
+  ["Salchipapas", "Ranchera", 12.00, "Huevo, tocino y ensalada."],
+  ["Salchipapas", "Salchipollo", 14.90, "Filete de pollo, hot dog y ensalada."],
+  ["Salchipapas", "Salchipapa especial", 19.90, "Filete de pollo, chorizo, hot dog, huevo, tocino y ensalada."],
+  ["Alitas", "Alitas BBQ (4 piezas)", 12.50, "Cuatro piezas con papas y ensalada."],
+  ["Alitas", "Alitas de maracuyá (4 piezas)", 12.50, "Cuatro piezas con papas y ensalada."],
+  ["Alitas", "Alitas picantes (4 piezas)", 12.50, "Cuatro piezas con papas y ensalada."],
+  ["Ensaladas de frutas", "Ensalada de frutas simple", 8.00, "Ensalada de frutas simple."],
+  ["Ensaladas de frutas", "Ensalada de frutas especial", null, "Precio ilegible en la carta. Solicita cotización al local."],
+
+  ["Bebidas", "Chicha morada (vaso)", 3.00, "Chicha morada servida en vaso."],
+  ["Bebidas", "Chicha morada (1/2 jarra)", 6.00, "Media jarra de chicha morada."],
+  ["Bebidas", "Chicha morada (1 jarra)", 12.00, "Una jarra de chicha morada."],
+  ["Bebidas", "Limonada (1/2 jarra)", 5.00, "Media jarra de limonada."],
+  ["Bebidas", "Limonada (1 jarra)", 10.00, "Una jarra de limonada."],
+  ["Bebidas", "Maracuyá (1/2 jarra)", 6.00, "Media jarra de refresco de maracuyá."],
+  ["Bebidas", "Maracuyá (1 jarra)", 12.00, "Una jarra de refresco de maracuyá."],
+  ["Bebidas", "Té", 2.50, "Bebida caliente."],
+  ["Bebidas", "Anís", 2.50, "Bebida caliente."],
+  ["Bebidas", "Manzanilla", 2.50, "Bebida caliente."],
+  ["Bebidas", "Hierba luisa", 2.50, "Bebida caliente."],
+  ["Bebidas", "Gaseosas", null, "Consulta marca, tamaño y precio con el local."],
+  ["Bebidas", "Agua", null, "Consulta tamaño y precio con el local."],
+  ["Bebidas", "Cerveza", null, "Consulta marca, tamaño y precio con el local."],
+
+  ["Jugos", "Jugo de naranja", 5.00, "Jugo de naranja."],
+  ["Jugos", "Jugo de papaya", 5.00, "Jugo de papaya."],
+  ["Jugos", "Jugo de piña", 5.00, "Jugo de piña."],
+  ["Jugos", "Jugo de sandía", 6.00, "Jugo de sandía."],
+  ["Jugos", "Jugo de tuna", 6.50, "Jugo de tuna."],
+  ["Jugos", "Jugo surtido", 7.50, "Jugo surtido."],
+  ["Jugos", "Jugo de fresa", 8.00, "Jugo de fresa."],
+  ["Jugos", "Jugo de arándano", 8.00, "Jugo de arándano."],
+  ["Jugos", "Jugo de frambuesa", 8.50, "Jugo de frambuesa."],
+
+  ["Batidos", "Batido de papaya con leche", 8.00, "Batido de papaya con leche."],
+  ["Batidos", "Batido de plátano con leche", 8.00, "Batido de plátano con leche."],
+  ["Batidos", "Batido de fresa con leche", 9.90, "Batido de fresa con leche."],
+  ["Batidos", "Batido de guanábana con leche", 10.50, "Batido de guanábana con leche."],
+  ["Batidos", "Batido de arándano con leche", 10.50, "Batido de arándano con leche."],
+  ["Batidos", "Batido de mango con leche", 11.00, "Batido de mango con leche."],
+  ["Batidos", "Batido de lúcuma con leche", 10.90, "Batido de lúcuma con leche."],
+  ["Batidos", "Batido especial", 11.50, "Ingredientes por confirmar con el local."],
+  ["Batidos", "Ponche", 14.50, "Ingredientes por confirmar con el local."]
 ];
 
-export const catalog = Object.freeze(rows.map(([category, name, price, description], index) => Object.freeze({
-  id: `item-${index + 1}`,
+const slug = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+// Las imágenes generadas son ilustrativas. Las hamburguesas tienen variantes propias;
+// los demás artículos comparten una imagen de su familia hasta contar con fotos reales.
+const burgerPhotos = Object.freeze({
+  "Hamburguesa clásica": "hamburguesa-clasica.webp",
+  "Hamburguesa urbana": "hamburguesa-urbana.webp",
+  "Hamburguesa cheese": "hamburguesa-cheese.webp",
+  "Choriburguer": "hamburguesa-choriburguer.webp",
+  "Hamburguesa a lo pobre": "hamburguesa-a-lo-pobre.webp",
+  "Hamburguesa royal": "hamburguesa-royal.webp",
+  "Hamburguesa americana": "hamburguesa-americana.webp",
+  "Hamburguesa cajamarquina": "hamburguesa-cajamarquina.webp",
+  "Hamburguesa extra": "hamburguesa-extra.webp",
+  "Hamburguesa suprema": "hamburguesa-suprema.webp",
+  "Hamburguesa hawaiana": "hamburguesa-hawaiana.webp",
+  "Hamburguesa mixta": "hamburguesa-mixta.webp",
+  "Hamburguesa salvaje": "hamburguesa-salvaje.webp",
+  "Hamburguesa G&M": "hamburguesa-gm.webp"
+});
+const familyPhotos = Object.freeze({
+  "Salchipapas": "salchipapa.webp",
+  "Pollo broaster": "broaster.webp",
+  "Chaufa": "chaufa.webp",
+  "Alitas": "alitas-bbq.webp",
+  "Sándwiches": "sandwich-pollo.webp",
+  "Filetes de pollo": "filete-pollo.webp",
+  "Ensaladas de frutas": "ensalada-frutas.webp",
+  "Bebidas": "bebidas-variadas.webp",
+  "Jugos": "jugos-variados.webp",
+  "Batidos": "batidos-variados.webp",
+  "Extras": "extras-variados.webp"
+});
+const illustrativePhoto = (category, name) => {
+  if (category === "Bebidas" && name.startsWith("Chicha morada")) return "assets/images/web/chicha.webp";
+  const file = category === "Hamburguesas" ? burgerPhotos[name] : familyPhotos[category];
+  return file ? `assets/images/web/${file}` : null;
+};
+
+export const catalog = Object.freeze(rows.map(([category, name, price, description, image]) => Object.freeze({
+  id: `${slug(category)}-${slug(name)}`,
   category,
   name,
   price,
-  description
+  description,
+  image: image || illustrativePhoto(category, name)
 })));
 
-export const categories = Object.freeze(["Todas", ...new Set(catalog.map((item) => item.category))]);
+export const categories = Object.freeze([
+  "Todas", "Hamburguesas", "Salchipapas", "Pollo broaster", "Chaufa", "Alitas",
+  "Sándwiches", "Filetes de pollo", "Ensaladas de frutas", "Bebidas", "Jugos", "Batidos", "Extras"
+]);

@@ -3,13 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#281711">
+  <meta name="theme-color" content="#21120e">
   <meta name="description" content="Explora la carta de Burger's G&M en Cajamarca, arma tu carrito y envía tu pedido delivery por WhatsApp.">
   <title>Burger's G&M | Carta y pedidos delivery</title>
-  <link rel="icon" type="image/png" href="assets/images/logo-burgers-gm.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/webp" href="assets/images/web/logo.webp">
   <link rel="stylesheet" href="assets/css/menu.css">
   <script type="module" src="assets/js/menu.js"></script>
 </head>
@@ -18,13 +15,13 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="header-brand" href="#inicio" aria-label="Burger's G&M, volver al inicio">
-        <img src="assets/images/logo-burgers-gm.png" alt="" width="48" height="48">
+        <img src="assets/images/web/logo.webp" alt="" width="48" height="48">
         <span>Burger's <strong>G&amp;M</strong></span>
       </a>
       <nav aria-label="Navegación principal">
-        <a href="#carta">Carta</a>
-        <a href="#como-pedir">Cómo pedir</a>
-        <a class="header-cart" href="#carrito">Carrito <span id="headerCartCount" aria-live="polite">0</span></a>
+        <a href="#carta">La carta</a>
+        <a href="#local">El local</a>
+        <a class="header-cart" href="#carrito" aria-haspopup="dialog"><img class="ui-icon" src="assets/icons/cart.svg" alt="" aria-hidden="true" width="18" height="18">Tu pedido <span id="headerCartCount" aria-live="polite">0</span></a>
       </nav>
     </div>
   </header>
@@ -32,48 +29,45 @@
   <main>
     <section class="hero" id="inicio" aria-labelledby="hero-title">
       <div class="hero-inner">
-        <div class="hero-copy">
-          <p class="hero-location">Cajamarca, Perú</p>
-          <h1 id="hero-title">Tu antojo<br>empieza aquí.</h1>
-          <p>Elige tus favoritos, revisa tu carrito y envía el pedido al WhatsApp de Burger's G&amp;M. El local confirmará disponibilidad, precio final y costo de reparto.</p>
-          <div class="hero-actions">
-            <a class="button button-primary" href="#carta">Explorar la carta</a>
-            <a class="button button-ghost" href="#como-pedir">Cómo funciona</a>
-          </div>
+        <div class="hero-visual">
+          <img id="featureImage" src="assets/images/web/hamburguesa-extra-grande.webp" srcset="assets/images/web/hamburguesa-extra.webp 560w, assets/images/web/hamburguesa-extra-grande.webp 1152w" sizes="(max-width: 680px) 100vw, 64vw" width="1152" height="1152" fetchpriority="high" alt="Hamburguesa Extra con tocino, queso, huevo y papas">
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="hero-ring"><img src="assets/images/logo-burgers-gm.png" alt=""></div>
-          <span class="hero-stamp">Hecho para<br>compartir</span>
+        <div class="hero-copy">
+          <p class="hero-location">Hamburguesas de la casa</p>
+          <h1 id="hero-title">La Extra<span>.</span></h1>
+          <p id="featureDescription">Tocino, queso y huevo sobre la carne, con lechuga, tomate y tus papas fritas o al hilo.</p>
+          <div class="hero-actions">
+            <button class="button button-primary" id="featureAdd" type="button" data-add-id="hamburguesas-hamburguesa-extra">Agregar · S/ 14.50</button>
+            <a class="hero-menu-link" href="#carta">Ver la carta</a>
+          </div>
+          <div class="feature-picker" role="group" aria-label="Elegir hamburguesa destacada">
+            <button type="button" data-feature="extra" aria-pressed="true">Extra</button>
+            <button type="button" data-feature="clasica" aria-pressed="false">Clásica</button>
+            <button type="button" data-feature="gm" aria-pressed="false">G&amp;M</button>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="promo" aria-labelledby="promo-title">
-      <div class="promo-inner">
-        <div><span class="promo-days">Martes y jueves</span><h2 id="promo-title">Consulta por el 2 × 1</h2></div>
-        <p>La promoción anunciada incluye las hamburguesas Extra, Suprema, Hawaiana, Mixta, Salvaje y G&amp;M. Su vigencia y condiciones se confirman con el local; el carrito no aplica descuentos automáticos.</p>
-      </div>
+      <div class="promo-inner"><strong class="promo-deal">2×1</strong><div><h2 id="promo-title">Martes y jueves de hamburguesas</h2><p>En seis hamburguesas seleccionadas. Consulta condiciones con el local.</p></div><a href="#carta" id="seePromo">Ver selección</a></div>
     </section>
 
     <section class="menu-section" id="carta" aria-labelledby="menu-title">
       <div class="section-heading">
-        <div><p class="section-kicker">Carta de Burger's G&amp;M</p><h2 id="menu-title">Elige lo que se te antoja</h2></div>
-        <p>Precios referenciales tomados de la <a href="https://www.rappi.com.pe/restaurantes/100952-burgers-gym" target="_blank" rel="noopener noreferrer">carta publicada en Rappi</a>. Pueden diferir del precio directo del local.</p>
+        <div><h2 id="menu-title">La carta</h2><p>Imágenes ilustrativas. El local confirma los precios al pedir.</p></div>
+        <div class="search-box"><label class="sr-only" for="menuSearch">Buscar en la carta</label><input id="menuSearch" type="search" placeholder="Buscar un plato o ingrediente" autocomplete="off"></div>
       </div>
       <div class="ordering-layout">
         <div class="catalog">
-          <div class="menu-tools">
-            <label class="search-label" for="menuSearch">Buscar en la carta</label>
-            <input id="menuSearch" type="search" placeholder="Hamburguesa, salchipapa, bebida…" autocomplete="off">
-            <div id="categoryFilters" class="category-filters" role="group" aria-label="Filtrar por categoría"></div>
-          </div>
+          <div id="categoryFilters" class="category-filters" role="group" aria-label="Filtrar por categoría"></div>
           <p id="resultCount" class="result-count" role="status"></p>
           <div id="productGrid" class="product-grid"></div>
-          <p id="emptyResults" class="empty-results" hidden>No encontramos productos con esa búsqueda. Prueba otra palabra o categoría.</p>
+          <p id="emptyResults" class="empty-results" hidden>No encontramos productos con esa búsqueda. Prueba otra palabra o <button type="button" class="text-button" id="resetSearch">ver toda la carta</button>.</p>
         </div>
 
-        <aside id="carrito" class="cart-panel" aria-labelledby="cart-title">
-          <div class="cart-head"><div><p class="cart-kicker">Tu pedido</p><h2 id="cart-title">Carrito <span id="cartCount">0</span></h2></div><button type="button" id="clearCart" class="text-button" hidden>Vaciar</button></div>
+        <dialog id="carrito" class="cart-panel" aria-labelledby="cart-title">
+          <div class="cart-head"><div><h2 id="cart-title">Tu pedido <span id="cartCount">0</span></h2></div><button type="button" id="clearCart" class="text-button" hidden>Vaciar</button><button type="button" class="close-cart" id="closeCart" aria-label="Cerrar pedido">×</button></div>
           <p id="cartEmpty" class="cart-empty">Todavía no agregas productos. Empieza por elegir algo de la carta.</p>
           <div id="cartItems" class="cart-items" aria-live="polite"></div>
           <div class="cart-summary">
@@ -82,7 +76,7 @@
             <p>El precio final y la disponibilidad se confirman por WhatsApp antes de preparar tu pedido.</p>
           </div>
           <form id="checkoutForm" novalidate>
-            <h3>Datos para delivery</h3>
+            <h3><img class="ui-icon delivery-icon" src="assets/icons/delivery.svg" alt="" aria-hidden="true" width="24" height="24">Datos para delivery</h3>
             <div class="form-row"><label for="customerName">Tu nombre <span aria-hidden="true">*</span></label><input id="customerName" name="name" autocomplete="name" maxlength="80" required></div>
             <div class="form-row"><label for="customerPhone">Celular de contacto <span aria-hidden="true">*</span></label><input id="customerPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="9 dígitos" pattern="9[0-9]{8}" maxlength="9" required></div>
             <div class="form-row"><label for="deliveryAddress">Dirección de entrega <span aria-hidden="true">*</span></label><input id="deliveryAddress" name="address" autocomplete="street-address" maxlength="140" required></div>
@@ -91,20 +85,38 @@
             <div class="form-row"><label for="orderNotes">Indicaciones del pedido</label><textarea id="orderNotes" name="notes" rows="3" maxlength="300" placeholder="Por ejemplo, sin cebolla"></textarea></div>
             <label class="promo-check"><input id="askPromo" type="checkbox"><span>Consultar si aplica la promoción 2 × 1</span></label>
             <p id="checkoutError" class="form-error" role="alert" hidden></p>
-            <button class="button button-checkout" type="submit" id="checkoutButton" disabled>Enviar pedido por WhatsApp</button>
+            <button class="button button-checkout" type="submit" id="checkoutButton" disabled><img class="ui-icon" src="assets/icons/whatsapp.svg" alt="" aria-hidden="true" width="20" height="20">Enviar pedido por WhatsApp</button>
             <p class="checkout-note">Se abrirá WhatsApp con un mensaje de texto. Revísalo antes de enviarlo.</p>
           </form>
-        </aside>
+        </dialog>
+      </div>
+    </section>
+
+    <section class="local-section" id="local" aria-labelledby="local-title">
+      <div class="local-inner">
+        <div class="local-copy">
+          <p class="section-kicker">Burger's G&amp;M en Cajamarca</p>
+          <h2 id="local-title">Nuestro local</h2>
+          <p>Así se ve Burger’s G&amp;M por dentro. Si hoy comes en casa, arma tu pedido y coordina el delivery con el local.</p>
+          <a href="#carta">Explorar la carta</a>
+        </div>
+        <div class="local-gallery" aria-label="Fotografías reales del local">
+          <figure class="local-photo table-photo"><img src="assets/images/web/hamburguesas-del-local.webp" alt="Hamburguesas y papas en las canastas de Burger’s G&amp;M" loading="lazy" width="760" height="760"><figcaption>Así llegan a la mesa</figcaption></figure>
+          <figure class="local-photo local-photo-main"><img src="assets/images/web/local.webp" alt="Interior de Burger's G&amp;M con mesas de madera y mostrador" loading="lazy" width="1280" height="960"><figcaption>El salón y la barra</figcaption></figure>
+          <figure class="local-photo"><img src="assets/images/web/local-2.webp" alt="Otra vista del salón de Burger's G&amp;M" loading="lazy" width="1280" height="960"><figcaption>Mesas del local</figcaption></figure>
+          <figure class="local-photo"><img src="assets/images/web/local-3.webp" alt="Mesas y entrada del local Burger's G&amp;M" loading="lazy" width="1280" height="960"><figcaption>Un lugar para quedarse</figcaption></figure>
+        </div>
       </div>
     </section>
 
     <section class="how-section" id="como-pedir" aria-labelledby="how-title">
-      <div class="how-inner"><div><p class="section-kicker">Cómo pedir</p><h2 id="how-title">Tres pasos y listo</h2></div>
+      <div class="how-inner"><div><p class="section-kicker">Pedido delivery</p><h2 id="how-title"><img class="ui-icon delivery-icon" src="assets/icons/delivery.svg" alt="" aria-hidden="true" width="42" height="42">De la carta a tu casa</h2></div>
         <ol><li><strong>Arma tu carrito.</strong><span>Agrega productos y ajusta cantidades.</span></li><li><strong>Escribe tu dirección.</strong><span>Deja un celular y una referencia para el reparto.</span></li><li><strong>Confirma por WhatsApp.</strong><span>El local confirma disponibilidad, total y entrega.</span></li></ol>
       </div>
     </section>
   </main>
-  <footer class="site-footer"><div><span>Burger's G&amp;M · Cajamarca</span><span>Pedidos: <a href="https://wa.me/51931652410" target="_blank" rel="noopener noreferrer">931 652 410</a></span><a href="panel.html">Portal del equipo (demo)</a></div></footer>
-  <a href="#carrito" class="mobile-cart-bar" id="mobileCartBar" aria-label="Ver carrito, 0 productos"><span>Ver carrito <span id="mobileCartCount">0</span></span><strong id="mobileCartTotal">S/ 0.00</strong></a>
+  <footer class="site-footer"><div><span>Burger's G&amp;M · Cajamarca</span><span>Pedidos: <a class="footer-whatsapp" href="https://wa.me/51931652410" target="_blank" rel="noopener noreferrer"><img class="ui-icon" src="assets/icons/whatsapp.svg" alt="" aria-hidden="true" width="16" height="16">931 652 410</a></span><a href="panel.html">Portal del equipo (demo)</a></div></footer>
+  <div id="cartFeedback" class="order-feedback" role="status"></div>
+  <a href="#carrito" hidden aria-haspopup="dialog" class="mobile-cart-bar" id="mobileCartBar" aria-label="Ver carrito, 0 productos"><span class="mobile-cart-label"><img class="ui-icon" src="assets/icons/cart.svg" alt="" aria-hidden="true" width="18" height="18">Ver carrito <span id="mobileCartCount">0</span></span><strong id="mobileCartTotal">S/ 0.00</strong></a>
 </body>
 </html>

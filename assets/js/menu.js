@@ -1,8 +1,9 @@
 import { catalog, categories, ORDER_PHONE } from "./catalog.js";
 
 const byId = new Map(catalog.map((item) => [item.id, item]));
-const STORAGE_KEY = "burgers-gm-cart-v1";
-const soles = (amount) => `S/ ${amount.toFixed(2)}`;
+// IDs cambiaron al catálogo de la carta fotografiada: no reutilizar carritos v1.
+const STORAGE_KEY = "burgers-gm-cart-v2";
+const soles = (amount) => Number.isFinite(amount) ? `S/ ${amount.toFixed(2)}` : "Por confirmar";
 const cleanLine = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
 export function sanitizeCart(value) {
@@ -18,7 +19,17 @@ export function sanitizeCart(value) {
 }
 
 export function cartSubtotal(cart) {
-  return sanitizeCart(cart).reduce((total, entry) => total + byId.get(entry.id).price * entry.quantity, 0);
+  return sanitizeCart(cart).reduce((total, entry) => total + (byId.get(entry.id).price ?? 0) * entry.quantity, 0);
+}
+
+function hasUnpricedItems(cart) {
+  return sanitizeCart(cart).some(({ id }) => byId.get(id).price === null);
+}
+
+function cartTotalLabel(cart) {
+  const amount = cartSubtotal(cart);
+  if (!hasUnpricedItems(cart)) return soles(amount);
+  return amount > 0 ? `${soles(amount)} + por confirmar` : "Por confirmar";
 }
 
 export function formatOrderMessage(cart, details) {
@@ -39,9 +50,13 @@ export function formatOrderMessage(cart, details) {
   lines.push("", "Productos:");
   for (const { id, quantity } of items) {
     const item = byId.get(id);
-    lines.push(`${quantity} x ${item.name} - ${soles(item.price * quantity)}`);
+    lines.push(`${quantity} x ${item.name} - ${item.price === null ? "precio por confirmar" : soles(item.price * quantity)}`);
   }
-  lines.push("", `Subtotal referencial: ${soles(cartSubtotal(items))}`);
+  lines.push("", hasUnpricedItems(items)
+    ? cartSubtotal(items) > 0
+      ? `Subtotal de productos con precio publicado: ${soles(cartSubtotal(items))}`
+      : "Subtotal: por confirmar"
+    : `Subtotal referencial: ${soles(cartSubtotal(items))}`);
   lines.push("Costo de delivery: por confirmar");
   lines.push("Forma de pago: " + cleanLine(details.payment || "Por coordinar"));
   const notes = cleanLine(details.notes);
@@ -58,7 +73,7 @@ function readCart() {
 
 if (typeof document !== "undefined") {
   let cart = readCart();
-  let activeCategory = "Todas";
+  let activeCategory = "Hamburguesas";
   let search = "";
   const $ = (id) => document.getElementById(id);
   const grid = $("productGrid");
@@ -66,14 +81,79 @@ if (typeof document !== "undefined") {
   const cartItems = $("cartItems");
   const form = $("checkoutForm");
 
+  const promoCategory = "Selección 2×1";
+  const promoNames = new Set(["extra", "suprema", "hawaiana", "mixta", "salvaje", "G&M"]
+    .map((name) => "Hamburguesa " + name));
+  const features = {
+    extra: { name: "Hamburguesa extra", title: "La Extra", copy: "Tocino, queso y huevo sobre la carne, con lechuga, tomate y tus papas fritas o al hilo." },
+    clasica: { name: "Hamburguesa clásica", title: "La Clásica", copy: "Carne, lechuga y tomate en cada mordida. Elige tus papas fritas o al hilo." },
+    gm: { name: "Hamburguesa G&M", title: "La G&M", copy: "Doble carne con queso, tocino y huevo. Plátano, chorizo y piña completan la hamburguesa de la casa." }
+  };
+  const drawer = $("carrito");
+  let opener = null;
+  let feedbackTimer;
+
+  function openCart(trigger) {
+    if (drawer.open) return;
+    clearTimeout(feedbackTimer);
+    $("cartFeedback").textContent = "";
+    opener = trigger;
+    drawer.showModal();
+    document.body.classList.add("cart-open");
+    $("closeCart").focus();
+  }
+
+  document.querySelectorAll('a[href="#carrito"]').forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      openCart(link);
+    });
+  });
+  $("closeCart").addEventListener("click", () => drawer.close());
+  drawer.addEventListener("click", (event) => {
+    if (event.target === drawer && event.clientX < drawer.getBoundingClientRect().left) drawer.close();
+  });
+  drawer.addEventListener("close", () => {
+    document.body.classList.remove("cart-open");
+    (opener && !opener.hidden ? opener : document.querySelector(".header-cart")).focus({ preventScroll: true });
+    if (location.hash === "#carrito") history.replaceState(null, "", location.pathname + location.search);
+  });
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#carrito") openCart(null);
+  });
+
+  document.querySelector(".feature-picker").addEventListener("click", (event) => {
+    const selected = event.target.closest("[data-feature]");
+    if (!selected || selected.getAttribute("aria-pressed") === "true") return;
+    const feature = features[selected.dataset.feature];
+    const item = catalog.find((product) => product.name === feature.name);
+    const photo = $("featureImage");
+    const largeImage = "assets/images/web/hamburguesa-" + selected.dataset.feature + "-grande.webp";
+    photo.srcset = item.image + " 560w, " + largeImage + " 1152w";
+    photo.src = largeImage;
+    photo.alt = item.name + " con papas";
+    $("hero-title").firstChild.textContent = feature.title;
+    $("featureDescription").textContent = feature.copy;
+    $("featureAdd").dataset.addId = item.id;
+    $("featureAdd").textContent = "Agregar · " + soles(item.price);
+    for (const button of selected.parentElement.children) {
+      button.setAttribute("aria-pressed", String(button === selected));
+    }
+  });
+
   function persist() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cart)); }
     catch { /* El carrito funciona durante la visita aunque el navegador bloquee el almacenamiento. */ }
   }
 
   function renderFilters() {
-    filters.replaceChildren();
-    for (const category of categories) {
+    if (filters.childElementCount) {
+      for (const button of filters.children) {
+        button.setAttribute("aria-pressed", String(button.dataset.category === activeCategory));
+      }
+      return;
+    }
+    for (const category of [...categories, promoCategory]) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = category;
@@ -89,32 +169,47 @@ if (typeof document !== "undefined") {
 
   function renderProducts() {
     const query = normalized(search);
-    const visible = catalog.filter((item) => (activeCategory === "Todas" || item.category === activeCategory)
+    const visible = catalog.filter((item) => (activeCategory === "Todas" || item.category === activeCategory
+      || (activeCategory === promoCategory && promoNames.has(item.name)))
       && normalized(`${item.name} ${item.category} ${item.description}`).includes(query));
     grid.replaceChildren();
     for (const item of visible) {
       const card = document.createElement("article");
       card.className = "product-card";
-      const top = document.createElement("div");
-      top.className = "product-card-top";
-      const category = document.createElement("span");
-      category.className = "product-category";
-      category.textContent = item.category;
-      const price = document.createElement("span");
-      price.className = "product-price";
-      price.textContent = soles(item.price);
-      top.append(category, price);
+      if (item.image) {
+        const media = document.createElement("div");
+        media.className = "product-media";
+        const photo = document.createElement("img");
+        photo.src = item.image;
+        photo.alt = "";
+        photo.loading = "lazy";
+        photo.decoding = "async";
+        photo.width = 560;
+        photo.height = 560;
+        photo.addEventListener("error", () => media.remove(), { once: true });
+        media.append(photo);
+        card.append(media);
+      }
+      const copy = document.createElement("div");
+      copy.className = "product-copy";
       const title = document.createElement("h3");
       title.textContent = item.name;
       const description = document.createElement("p");
       description.textContent = item.description || "Confirma disponibilidad con el local.";
+      copy.append(title, description);
+      const actions = document.createElement("div");
+      actions.className = "product-actions";
+      const price = document.createElement("span");
+      price.className = "product-price";
+      price.textContent = soles(item.price);
       const button = document.createElement("button");
       button.type = "button";
       button.className = "add-button";
-      button.textContent = "Agregar al carrito";
+      button.textContent = "Agregar";
       button.dataset.addId = item.id;
       button.setAttribute("aria-label", `Agregar ${item.name} al carrito`);
-      card.append(top, title, description, button);
+      actions.append(price, button);
+      card.append(copy, actions);
       grid.append(card);
     }
     $("resultCount").textContent = `${visible.length} ${visible.length === 1 ? "producto" : "productos"}`;
@@ -124,15 +219,16 @@ if (typeof document !== "undefined") {
   function renderCart() {
     cart = sanitizeCart(cart);
     const count = cart.reduce((total, entry) => total + entry.quantity, 0);
-    const total = cartSubtotal(cart);
     $("cartCount").textContent = count;
     $("headerCartCount").textContent = count;
     $("mobileCartCount").textContent = count;
-    $("cartSubtotal").textContent = soles(total);
-    $("mobileCartTotal").textContent = soles(total);
+    $("cartSubtotal").textContent = cartTotalLabel(cart);
+    $("mobileCartTotal").textContent = cartTotalLabel(cart);
     $("mobileCartBar").hidden = count === 0;
     $("mobileCartBar").setAttribute("aria-label", `Ver carrito, ${count} ${count === 1 ? "producto" : "productos"}`);
     $("cartEmpty").hidden = count > 0;
+    form.hidden = count === 0;
+    document.querySelector(".cart-summary").hidden = count === 0;
     $("clearCart").hidden = count === 0;
     $("checkoutButton").disabled = count === 0;
     cartItems.replaceChildren();
@@ -143,7 +239,7 @@ if (typeof document !== "undefined") {
       const name = document.createElement("strong");
       name.textContent = item.name;
       const price = document.createElement("span");
-      price.textContent = soles(item.price * quantity);
+      price.textContent = item.price === null ? "Por confirmar" : soles(item.price * quantity);
       const controls = document.createElement("div");
       controls.className = "qty-controls";
       const less = document.createElement("button");
@@ -173,26 +269,49 @@ if (typeof document !== "undefined") {
     persist();
   }
 
-  filters.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-category]");
-    if (!button) return;
-    activeCategory = button.dataset.category;
+  function selectCategory(category) {
+    activeCategory = category;
+    search = "";
+    $("menuSearch").value = "";
     renderFilters();
     renderProducts();
+  }
+  filters.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-category]");
+    if (button) selectCategory(button.dataset.category);
+  });
+  $("seePromo").addEventListener("click", () => {
+    selectCategory(promoCategory);
+    filters.scrollLeft = filters.scrollWidth;
+  });
+  $("resetSearch").addEventListener("click", () => {
+    selectCategory("Todas");
+    filters.scrollLeft = 0;
+    $("menuSearch").focus();
   });
   $("menuSearch").addEventListener("input", (event) => {
     search = event.target.value.trim();
+    activeCategory = "Todas";
+    renderFilters();
+    filters.scrollLeft = 0;
     renderProducts();
   });
+
+  function addProduct(id) {
+    const product = byId.get(id);
+    const entry = cart.find((line) => line.id === id);
+    if (entry) entry.quantity = Math.min(99, entry.quantity + 1);
+    else cart.push({ id, quantity: 1 });
+    renderCart();
+    const quantity = entry ? entry.quantity : 1;
+    $("cartFeedback").textContent = product.name + " · " + quantity + " en tu pedido";
+    clearTimeout(feedbackTimer);
+    feedbackTimer = setTimeout(() => { $("cartFeedback").textContent = ""; }, 2000);
+  }
+  $("featureAdd").addEventListener("click", (event) => addProduct(event.currentTarget.dataset.addId));
   grid.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-add-id]");
-    if (!button) return;
-    const item = cart.find((entry) => entry.id === button.dataset.addId);
-    if (item) item.quantity = Math.min(99, item.quantity + 1);
-    else cart.push({ id: button.dataset.addId, quantity: 1 });
-    renderCart();
-    button.textContent = "Agregado";
-    window.setTimeout(() => { if (button.isConnected) button.textContent = "Agregar al carrito"; }, 900);
+    if (button) addProduct(button.dataset.addId);
   });
   cartItems.addEventListener("click", (event) => {
     const button = event.target.closest("button");
@@ -204,8 +323,12 @@ if (typeof document !== "undefined") {
       cart = cart.filter((entry) => entry.quantity > 0);
     }
     renderCart();
+    const nextControl = [...cartItems.querySelectorAll("button")].find((control) =>
+      control.dataset.changeId === button.dataset.changeId && control.dataset.delta === button.dataset.delta
+      && control.dataset.removeId === button.dataset.removeId);
+    (nextControl || cartItems.querySelector("button") || $("closeCart")).focus({ preventScroll: true });
   });
-  $("clearCart").addEventListener("click", () => { cart = []; renderCart(); });
+  $("clearCart").addEventListener("click", () => { cart = []; renderCart(); $("closeCart").focus(); });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const error = $("checkoutError");
@@ -237,4 +360,7 @@ if (typeof document !== "undefined") {
   renderFilters();
   renderProducts();
   renderCart();
+  const initialFeature = byId.get($("featureAdd").dataset.addId);
+  $("featureAdd").textContent = "Agregar · " + soles(initialFeature.price);
+  if (location.hash === "#carrito") openCart(null);
 }
