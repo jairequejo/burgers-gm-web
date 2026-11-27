@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" fill="none" stroke="#37221b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  <ellipse cx="80" cy="101" rx="68" ry="4" fill="#915126" opacity=".2" stroke="none"/>
+  <!-- Wheels and cream hubs -->
+  <g fill="#38251f"><circle cx="42" cy="87" r="13"/><circle cx="124" cy="87" r="13"/></g>
+  <g fill="#ffdf95"><circle cx="42" cy="87" r="6"/><circle cx="124" cy="87" r="6"/></g>
+  <!-- Rear delivery box, with a burger on the side -->
+  <rect x="18" y="40" width="39" height="30" rx="4" fill="#bc392a"/>
+  <path d="M18 45h39M23 67h29" stroke="#672c20" stroke-width="2"/>
+  <path d="M28 55c1-8 15-9 18 0zm0 5h18" fill="#ffdc8d" stroke="#ffdc8d" stroke-width="2"/>
+  <!-- Step-through scooter, footboard and front fender -->
+  <path d="M21 80c2-10 10-14 24-14h19l9 12h20l12-24-5-8 8-2 11 27c9-1 17 3 21 11l-20 2-9-7-9 11H62l-12-9z" fill="#dc4b32"/>
+  <path d="M58 66h18" stroke-width="7"/>
+  <path d="m108 48 16 33M99 46l9-2" stroke-width="4"/>
+  <path d="m112 50 5-1 2 6-6 1z" fill="#fff1bd" stroke-width="2"/>
+  <!-- Rider, helmet visor, bent knee and hands on the handlebars -->
+  <path d="m68 51 12 1-1 7 14 6q4 2 2 8l-5 12h-9l4-15-17-5q-9-3-5-10z" fill="#374647"/>
+  <path d="M81 82h11l3 3q1 3-2 3H80z" fill="#35221b"/>
+  <path d="M66 32q4-5 10-3l10 4-6 23-19-3q0-13 5-21z" fill="#fff2cf"/>
+  <path d="m79 35 10 9 11-1q4-1 5 2 1 3-3 4l-15 2-13-10" fill="#e7a46b"/>
+  <path d="M75 15q0-8 10-8 11 0 12 11l-1 7-4 4-6-1-3 6-7-4 3-8z" fill="#efa975"/>
+  <path d="M72 19c0-9 5-16 14-16 8 0 13 5 14 13l-11 2-4 6-9-1z" fill="#c93e2c"/>
+  <path d="m90 17 11-1" stroke-width="4"/>
+  <path d="M72 39 81 45l6-7-9-7" fill="#fff2cf"/>
+  <path d="M8 55h6m-11 7h11M7 74h10" stroke="#995321" stroke-width="2.5"/>
+</svg>
