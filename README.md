@@ -1,6 +1,6 @@
-# Burger's G&M: carta y prototipo del equipo
+# Burger's G&M: carta y portal del equipo
 
-Sitio estático para explorar la carta, armar un pedido de recojo o delivery y abrir un mensaje de pedido dirigido al WhatsApp de Burger's G&M. Incluye el panel de roles del ZIP original como **prototipo académico**.
+Sitio estático para explorar la carta, armar un pedido de recojo o delivery y abrir un mensaje de pedido dirigido al WhatsApp de Burger's G&M. El portal del equipo usa Supabase para personal, carta y operaciones.
 
 [Carta pública para compartir por WhatsApp](https://jairequejo.github.io/burgers-gm-web/#carta) · [Código QR del menú](assets/images/menu-qr.png). La rama `gh-pages` contiene la copia publicada. La tarjeta de WhatsApp usa los metadatos Open Graph de `index.html` y la imagen `assets/images/carta-whatsapp.jpg`.
 
@@ -12,7 +12,7 @@ Desde esta carpeta:
 python -m http.server 8000
 ```
 
-Abrir `http://localhost:8000/` para la carta pública y `http://localhost:8000/equipo/` para el panel de demostración. No hay dependencias que instalar. Para comprobar la lógica del carrito: `npm test`.
+Abrir `http://localhost:8000/` para la carta pública y `http://localhost:8000/equipo/` para el portal del equipo. No hay dependencias que instalar. Para comprobar la lógica del carrito: `npm test`.
 
 ## Flujo de pedido
 
@@ -36,7 +36,7 @@ La portada permite comparar y agregar tres hamburguesas destacadas. La galería 
 
 ## Alcance del panel
 
-El [portal del equipo](https://jairequejo.github.io/burgers-gm-web/equipo/) se abre desde **Accesos → Portal del equipo** al pie de la carta pública o mediante su enlace directo. La ruta anterior `panel.html` redirige a `equipo/`. El portal conserva y mejora el demo de roles **Administrador**, **Mesero**, **Cocinero** y **Delivery**. El rol Delivery ve las entregas asignadas que están listas, puede marcar **En camino**, confirmar **Entregado y cobrado** y reportar una incidencia. El acceso con `demo123` es **solo una simulación en el navegador**: no hay autenticación real, servidor, base de datos ni sincronización con el carrito o WhatsApp. Los cambios del panel se pierden al recargar.
+El [portal del equipo](https://jairequejo.github.io/burgers-gm-web/equipo/) se abre desde **Accesos → Portal del equipo** al pie de la carta pública o mediante su enlace directo. La ruta anterior `panel.html` redirige a `equipo/`. El equipo entra con correo y contraseña mediante Supabase Auth. Gerencia gestiona precios, descripciones, fotos y disponibilidad. El reporte por intervalo se descarga como un archivo Excel con resumen y detalle de cobros.
 
 Este repositorio no incluye los documentos académicos del equipo ni la configuración local `.vscode/launch.json` del ZIP original, que contenía una ruta de otra computadora.
 
@@ -44,4 +44,4 @@ Este repositorio no incluye los documentos académicos del equipo ni la configur
 
 El panel organiza pedidos por etapa, muestra incidencias de cocina y reparto, usa los productos de la carta pública y relaciona cada nuevo cobro con su pedido. El módulo de compras permite recibir insumos contra una orden o registrar una compra directa.
 
-Consulta la [guía para crear Supabase](supabase/README.md) para instalar el esquema, cargar la carta, asignar roles y probar las operaciones. El portal de GitHub Pages usa datos de demostración en la pestaña hasta integrar Supabase Auth y las operaciones de la base.
+Consulta la [guía para crear Supabase](supabase/README.md) para instalar el esquema, cargar la carta, asignar roles y probar las operaciones.

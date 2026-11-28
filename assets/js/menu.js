@@ -1,5 +1,19 @@
-import { catalog, categories, ORDER_PHONE } from "./catalog.js";
+import { configured, publicMenu } from "./database.js";
+import { catalog as printedMenu, categories, ORDER_PHONE } from "./catalog.js";
 
+let catalog = printedMenu;
+let menuError = "";
+if (configured && typeof document !== "undefined") {
+  try {
+    // La carta impresa sigue accesible durante la instalación inicial de la migración.
+    catalog = await publicMenu() ?? printedMenu;
+    const positions = new Map(printedMenu.map((item,index)=>[item.id,index]));
+    catalog.sort((a,b)=>(positions.get(a.id) ?? Infinity)-(positions.get(b.id) ?? Infinity));
+  } catch {
+    catalog = [];
+    menuError = "No se pudo cargar la carta. Vuelve a intentar o consulta al local por WhatsApp.";
+  }
+}
 const byId = new Map(catalog.map((item) => [item.id, item]));
 // IDs cambiaron al catálogo de la carta fotografiada: no reutilizar carritos v1.
 const STORAGE_KEY = "burgers-gm-cart-v2";
@@ -231,26 +245,26 @@ if (typeof document !== "undefined") {
     if (location.hash === "#carrito") openCart(null);
   });
 
-  document.querySelector(".feature-picker").addEventListener("click", (event) => {
-    const selected = event.target.closest("[data-feature]");
-    if (!selected || selected.getAttribute("aria-pressed") === "true") return;
+  function selectFeature(selected) {
+    if (!selected) return;
     const feature = features[selected.dataset.feature];
     const item = catalog.find((product) => product.name === feature.name);
     const photo = $("featureImage");
     const largeImage = "assets/images/web/hamburguesa-" + selected.dataset.feature + "-grande.webp";
-    photo.srcset = item.image + " 560w, " + largeImage + " 1152w";
-    photo.src = largeImage;
+    if (catalog !== printedMenu) { photo.removeAttribute("srcset"); photo.src=item.image; }
+    else { photo.srcset=item.image+" 560w, "+largeImage+" 1152w"; photo.src=largeImage; }
     photo.alt = item.name + " con papas";
     $("hero-title").firstChild.textContent = feature.title;
-    $("featureDescription").textContent = feature.copy;
+    $("featureDescription").textContent = catalog !== printedMenu ? item.description : feature.copy;
     $("featureAdd").dataset.addId = item.id;
     $("featureAdd").textContent = "Agregar · " + soles(item.price);
     for (const button of selected.parentElement.children) {
       button.setAttribute("aria-pressed", String(button === selected));
     }
-  });
-
+  }
+  document.querySelector(".feature-picker").addEventListener("click",event=>selectFeature(event.target.closest("[data-feature]")));
   function persist() {
+    if (menuError) return;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cart)); }
     catch { /* El carrito funciona durante la visita aunque el navegador bloquee el almacenamiento. */ }
   }
@@ -483,7 +497,15 @@ if (typeof document !== "undefined") {
   renderFilters();
   renderProducts();
   renderCart();
-  const initialFeature = byId.get($("featureAdd").dataset.addId);
-  $("featureAdd").textContent = "Agregar · " + soles(initialFeature.price);
+  const choices = [...document.querySelectorAll("[data-feature]")];
+  for (const button of choices) button.hidden = !catalog.some(p=>p.name===features[button.dataset.feature].name);
+  const first = choices.find(b=>!b.hidden);
+  if (first) selectFeature(first);
+  else {
+    $("featureAdd").hidden=true;
+    $("hero-title").textContent="Burger’s G&M";
+    $("featureDescription").textContent=menuError || "Consulta la carta disponible del local.";
+  }
+  if (menuError) grid.textContent=menuError;
   if (location.hash === "#carrito") openCart(null);
 }

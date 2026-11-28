@@ -1,111 +1,88 @@
-# Crear la base de Burger’s G&M en Supabase
+# Activar Burger’s G&M en Supabase
 
-El portal publicado funciona como demostración en una pestaña. Esta guía crea una base PostgreSQL para trabajar con usuarios reales, los 90 productos de la carta y operaciones asociadas a cada pedido. Crear la base y conectar el portal son dos etapas distintas.
+El portal usa Supabase Auth para identificar al trabajador, PostgreSQL para las operaciones y Storage para las fotos nuevas. El proyecto de esta web es `iydkuuvnvazxuvfrgjvx`. La URL y la clave publicable ya están en [la configuración web](../assets/js/supabase-config.js).
 
-## 1. Crear el proyecto
+## 1. Instalar la base
 
-1. Inicia sesión en [Supabase](https://supabase.com/dashboard) y elige **New project**.
-2. Selecciona tu organización, ponle el nombre **burgers-gm**, guarda la contraseña de la base en tu gestor y elige una región cercana al local.
-3. Espera a que el proyecto esté disponible. En **SQL Editor**, abre una consulta nueva. Usa un proyecto vacío para que las tablas y los permisos tengan la estructura de esta guía.
+En el [SQL Editor del proyecto](https://supabase.com/dashboard/project/iydkuuvnvazxuvfrgjvx/sql/new), abre una consulta por archivo. Copia el contenido de **Raw** y pulsa **Run**. Ejecuta solo los archivos pendientes, en este orden.
 
-## 2. Crear tablas y cargar la carta
-
-Ejecuta estos dos archivos **en orden**, cada uno completo en una consulta. En GitHub puedes abrir **Raw** para copiar solo el SQL.
-
-| Orden | Archivo | Resultado |
+| Orden | SQL | Qué instala |
 | --- | --- | --- |
-| 1 | [Estructura, permisos y operaciones](migrations/202611270001_operacion.sql) | Crea personal, productos, pedidos, comanda, destino, reparto, cobros, insumos, solicitudes de compra, recepciones, incidencias e historial. |
-| 2 | [Carga de la carta](migrations/202611270002_carta.sql) | Carga 90 productos con sus identificadores de la web. Los precios por confirmar permanecen vacíos. |
+| 1 | [Operación del local](migrations/202611270001_operacion.sql) | Personal, pedidos, detalles, reparto, cobros, compras, recepciones, inventario, incidencias, historial y permisos por rol. |
+| 2 | [Productos de la carta](migrations/202611270002_carta.sql) | Los 90 productos de la carta del local. Cuatro precios quedan por confirmar. |
+| 3 | [Portal, imágenes y reportes](migrations/202611270003_portal.sql) | Descripciones y rutas de las fotos existentes, el bucket público `carta`, permisos de subida para administración y reportes por intervalo. Conserva los precios y disponibilidades ya editados. |
 
-La primera migración se ejecuta como una transacción. Cada archivo se aplica una vez. Utiliza migraciones nuevas para cambios posteriores. [Migraciones de Supabase](https://supabase.com/docs/guides/deployment/database-migrations)
-
-Ejecuta esta comprobación en **SQL Editor**. Debe devolver **90 productos y 4 precios por confirmar**.
+Para identificar hasta dónde llegó una instalación, ejecuta:
 
 ```sql
-select count(*) as productos,
-       count(*) filter (where precio is null) as precios_por_confirmar
-from public.productos;
+select to_regclass('public.productos') as tabla_productos,
+       to_regprocedure('public.carta_publica()') as carta_web;
 ```
 
-En **Table Editor → insumos**, la gerente puede cargar el conteo inicial, la unidad y el mínimo acordado por el negocio. La base empieza sin ventas, usuarios de muestra ni existencias inventadas. Un producto con precio vacío puede consultarse en la carta pública. Para venderlo en el sistema interno, la gerencia debe confirmar su precio.
+Si existe la tabla, comprueba también `select count(*) from public.productos;` antes de repetir una carga. La instalación inicial deja la operación sin ventas ni inventario ficticio. Introduce las existencias, unidades y mínimos reales en **Table Editor → insumos**.
 
-## 3. Dar acceso al equipo
+## 2. Crear los accesos por correo
 
-1. En **Authentication → Sign In / Providers**, habilita correo y contraseña. En la configuración de usuarios desactiva **Allow new users to sign up** para un portal de personal gestionado por la gerente. [Configuración de Auth](https://supabase.com/docs/guides/auth/general-configuration)
-2. En **Authentication → Users → Add user**, crea una cuenta de prueba por rol. Guarda la contraseña en privado. Usa **Create new user** con correo confirmado para probar el acceso con contraseña. Las credenciales públicas del demo son independientes.
-3. Copia el **User UID** de cada cuenta. En **SQL Editor** sustituye el marcador siguiente por un UID real y ejecuta la sentencia. Repite con los roles exactos `admin`, `mesero`, `cocina` y `delivery`.
+1. Habilita el proveedor de correo y contraseña en **Authentication → Sign In / Providers**. Para un equipo administrado por el local, desactiva el registro abierto en la configuración de Auth.
+2. Abre [Authentication → Users](https://supabase.com/dashboard/project/iydkuuvnvazxuvfrgjvx/auth/users). En **Add user → Create new user**, ingresa el correo real y una contraseña distinta para cada trabajador. Si eres quien verifica la identidad y el correo del trabajador, puedes marcar **Auto Confirm User**.
+3. Para las cuatro cuentas acordadas del dominio `burgersgm.com`, ejecuta [Asignar el equipo del local](asignar_equipo.sql) en SQL Editor después de crear las cuatro. Al final verás sus correos, roles y estado. Para otros correos o para empezar con una sola cuenta, usa el bloque siguiente.
+
+En el bloque siguiente cambia los cuatro correos y nombres por los que acabas de registrar. Ejecútalo en SQL Editor. Si solo tienes la cuenta de administración, conserva únicamente su fila dentro de `values`. Utiliza los roles tal como aparecen. El bloque revierte el lote si alguno de los correos aún no existe en Auth.
 
 ```sql
-insert into public.personal (usuario, nombre, rol)
-values ('REEMPLAZA_POR_EL_UID', 'Gerencia del local', 'admin');
+do $$
+declare persona record; uid uuid;
+begin
+  for persona in select * from (values
+    ('gerencia@example.com', 'Gerencia del local', 'admin'),
+    ('salon@example.com',    'Atención en salón',  'mesero'),
+    ('cocina@example.com',   'Responsable de cocina', 'cocina'),
+    ('reparto@example.com',  'Reparto del local', 'delivery')
+  ) as lista(correo, nombre, rol)
+  loop
+    select id into strict uid from auth.users where lower(email) = lower(trim(persona.correo));
+    insert into public.personal(usuario, nombre, rol, activo)
+    values (uid, persona.nombre, persona.rol::public.rol_equipo, true)
+    on conflict (usuario) do update
+      set nombre = excluded.nombre, rol = excluded.rol, activo = true;
+  end loop;
+end $$;
 ```
 
-Un usuario autenticado sin un perfil activo no puede operar. Para retirar el acceso operativo, cambia `personal.activo` a `false`. El historial conserva el identificador del trabajador. La gerencia técnica asigna roles desde el SQL Editor.
+Comprueba la asignación antes de entregar los accesos.
 
-## 4. Qué conecta cada operación
-
-| Responsable | Operación | Qué ocurre después |
-| --- | --- | --- |
-| Atención o gerencia | `registrar_pedido` | Guarda cabecera, productos, precios vigentes por unidad, observaciones y destino en una transacción. Cocina recibe la comanda pendiente. |
-| Cocina | `comandas_cocina`, `avanzar_pedido` | Consulta las cantidades y observaciones. Avanza de pendiente a preparando y luego a listo. |
-| Gerencia | `asignar_reparto` | Vincula el pedido delivery con un trabajador activo. El repartidor ve el destino cuando el pedido está listo. |
-| Delivery | `avanzar_pedido`, `cobrar_pedido` | Marca la salida. Al confirmar entrega y cobro, registra la venta y cierra el pedido. |
-| Atención o gerencia | `cobrar_pedido` | Cierra salón o recojo cuando está listo. La clave única del pedido impide duplicar su venta. El importe se calcula en la base. |
-| Cocina o delivery | `reportar_incidencia` | La observación queda asociada al pedido y al trabajador. Gerencia puede consultarla. |
-| Gerencia | `solicitar_abastecimiento`, `recibir_insumo` | Una solicitud agrupa insumos. Una recepción conforme aumenta existencias. Una devolución registra lo ocurrido y deja la línea pendiente. Se admite compra directa y recepción parcial. |
-| Gerencia | Consulta de ventas, historial y catálogo | Puede agrupar ventas por fecha y medio de pago. Los cambios de precio y disponibilidad conservan los valores anteriores y el responsable. |
-
-Genera un UUID por alta de pedido o recepción y consérvalo en los reintentos. Una repetición puede devolver error de duplicado o de estado. Consulta la fila original antes de crear otra operación. La numeración de ventas es interna. La emisión electrónica requiere una integración fiscal adicional.
-
-## 5. Verificar accesos y preparar la conexión web
-
-El SQL Editor se ejecuta con permisos de administración. Para comprobar las restricciones reales, inicia sesión con una cuenta de prueba desde un cliente de Supabase. Obtén la **Project URL** y la **publishable key** en **Connect**. La clave publicable sirve para el navegador junto con Auth y las políticas RLS. La contraseña de PostgreSQL y las claves secretas se conservan fuera de GitHub Pages. [Claves de Supabase](https://supabase.com/docs/guides/getting-started/api-keys) · [Seguridad por fila](https://supabase.com/docs/guides/database/postgres/row-level-security)
-
-Ejemplo de prueba en un cliente de JavaScript con el paquete `@supabase/supabase-js`. Suministra el correo y la contraseña desde el formulario de prueba. Reemplaza la URL y la clave por las de tu proyecto.
-
-```js
-import { createClient } from "@supabase/supabase-js";
-
-const db = createClient("TU_PROJECT_URL", "TU_PUBLISHABLE_KEY");
-
-async function verificarAcceso(email, password) {
-  const { error: loginError } = await db.auth.signInWithPassword({ email, password });
-  if (loginError) throw loginError;
-  const { data: rol, error } = await db.rpc("mi_rol");
-  if (error) throw error;
-  return rol;
-}
+```sql
+select u.email, p.nombre, p.rol, p.activo
+from public.personal p join auth.users u on u.id = p.usuario order by p.rol;
 ```
 
-Prueba el circuito de extremo a extremo con las cuentas del paso 3.
+Para retirar acceso operativo, cambia **personal → activo** a `false`. La cuenta de Auth identifica a la persona y la fila de personal define sus permisos. Las contraseñas se gestionan en Auth. [Supabase Auth](https://supabase.com/docs/reference/javascript/auth-signinwithpassword)
 
-1. Como mesero, crea un pedido de prueba. Guarda el identificador para seguir la operación.
+## 3. Operar desde la web
 
-```js
-const pedido = crypto.randomUUID();
-const { error } = await db.rpc("registrar_pedido", {
-  p_id: pedido,
-  p_canal: "recojo",
-  p_items: [{ producto: "hamburguesas-hamburguesa-clasica", cantidad: 2, observacion: "Sin tomate" }],
-  p_contacto: { cliente: "Cliente de prueba" }
-});
-if (error) throw error;
-```
+Abre la carta y ve al pie a **Accesos → Portal del equipo**, o entra al [portal](https://jairequejo.github.io/burgers-gm-web/equipo/). Cada trabajador inicia sesión con su correo y contraseña. La sesión termina al recargar o cerrar la pestaña. Los pedidos y ventas guardados permanecen en la base. Usa el botón de actualizar junto a la cuenta para traer los cambios de otras estaciones.
 
-2. Como cocina, llama a `comandas_cocina`. Deben aparecer dos hamburguesas con la observación. Llama a `avanzar_pedido` con `p_pedido` y `p_destino` igual a `preparando`, luego `listo`. La consulta directa de ventas y contactos debe devolver cero filas para este rol.
-3. Como mesero, llama a `cobrar_pedido` con `p_pedido` y `p_medio: "Yape"`. Como admin, verifica **una venta por S/ 15.80** con los precios iniciales. Si repites el cobro, la base debe rechazarlo.
-4. Para salón, usa el canal `salon` y el campo `mesa` dentro de `p_contacto`. Para probar delivery, crea otro pedido con canal `delivery` y dirección o coordenadas. Asigna un repartidor con `asignar_reparto`. Solo ese repartidor puede pasar el pedido listo a `en_camino` y cobrarlo. Prueba con otro usuario delivery para comprobar el aislamiento.
-5. Como admin, prueba dos recepciones del mismo insumo con identificadores diferentes. La primera, rechazada por calidad, deja el stock igual. La segunda, conforme, suma la cantidad recibida. Si completa ese insumo de una orden, envía `p_completa: true`.
-
-**Para activar el portal con datos reales** hay que sustituir el acceso de demostración por Supabase Auth y las lecturas/escrituras de `model` en `assets/js/panel.js` por consultas y las funciones anteriores. El catálogo SQL es una carga inicial. Los cambios en la base y los mensajes enviados por WhatsApp aún no aparecen automáticamente en GitHub Pages. En producción, el precio confirmado de reparto, las recetas de consumo y los ajustes comerciales deben acordarse y modelarse antes de usarlos en caja.
-
-## Documentación de Burger’s G&M que sustenta el diseño
-
-| Fuente del equipo | Decisión aplicada |
+| Perfil | Operaciones |
 | --- | --- |
-| Documento de Visión, CUN01–05 y CUN10 | Atención captura el pedido. Cocina conserva las observaciones. Caja o el repartidor registra el cobro según el canal. |
-| Documento de Visión, CUN06–09 y CUN12 | Gerencia relaciona existencias, abastecimiento, recepción, calidad y consulta de ventas. |
-| Documento Glosario e Informe Final de MOANSO, equipo 2 | Se distinguen pedido, detalle, venta, comprobante, proveedor e insumo. El registro interno de cobro permite seguir el pedido. |
-| Matriz de Actividades vs. Requerimientos y Matriz de Trazabilidad | Se mantienen roles separados, importes con dos decimales, medios de pago y trazabilidad. La matriz deja pendiente definir cuándo descontar el consumo de insumos. |
+| Administración | Editar la carta, ingresar pedidos, cobrar en el local, asignar repartidor desde el detalle del pedido en Inicio, supervisar existencias y abastecimiento, consultar el equipo, descargar ventas. |
+| Mesero | Registrar comandas, consultar pedidos, editar o cancelar los pendientes permitidos y cobrar los pedidos listos de salón y recojo. |
+| Cocina | Ver productos, cantidades, tiempos y observaciones de la comanda, iniciar preparación, marcar listo y registrar incidencias. |
+| Delivery | Ver los pedidos listos asignados, pasar a en camino, informar incidencias y confirmar entrega y cobro. |
 
-La visión también incluye higiene y fidelización (CUN11 y CUN13). Esos procesos quedan para una ampliación. La demo y las migraciones cubren el circuito operativo descrito arriba. Para relacionar documentos se usaron actividades y nombres de proceso, porque los códigos RF de las dos matrices difieren a partir de RF-05.
+**Cambiar un producto.** En **Carta → Editar producto** ajusta el precio en soles, la descripción y la disponibilidad. Puedes dejar el precio vacío si falta confirmarlo. Para reemplazar la foto, elige un JPG, PNG o WebP de hasta 5 MB, revisa la vista previa y pulsa **Guardar cambios**. Los productos agotados dejan de aparecer en la carta pública en la próxima carga. Las fotos iniciales se sirven desde el sitio y las nuevas se guardan en Storage. Dos ediciones simultáneas del mismo producto requieren recargar la versión más reciente. Los pedidos ya registrados conservan su precio unitario.
+
+**Descargar ventas.** En **Reportes** o **Ventas**, selecciona inicio y fin y pulsa **Descargar Excel (.xlsx)**. La descarga usa esas dos fechas aunque todavía no hayas pulsado **Consultar**. Ambas fechas están incluidas según la hora de Perú. El archivo contiene **Resumen** con el total por medio de pago y **Ventas** con fecha, comprobante interno, pedido, cliente, canal, medio e importe numérico. Un intervalo sin cobros genera un libro con total cero y encabezados. La venta nace al registrar el cobro. Los mensajes de WhatsApp se atienden y registran desde el local.
+
+## 4. Comprobación después de instalar
+
+1. Entra con administración y compara un producto con la carta pública. Cambia su descripción, guarda y vuelve a abrir la carta para comprobar el resultado.
+2. Como mesero, registra un pedido de recojo. Como cocina, actualiza los datos, abre el monitor y pásalo a preparando y luego a listo. Actualiza salón antes de cobrarlo.
+3. Como administración, descarga el Excel de ese día y comprueba el medio de pago y el total. Las pruebas de cobro en el proyecto operativo se contabilizan como ventas. Usa un proyecto de pruebas si necesitas ensayar con importes ficticios.
+4. En delivery, asigna primero el repartidor desde administración. Prueba la visibilidad con su cuenta. En una compra, una recepción conforme suma existencias y una devolución mantiene el stock.
+5. Ante una interrupción de red durante una escritura, actualiza los datos y comprueba el pedido o la recepción antes de repetir. El identificador de la solicitud evita duplicar el alta al reintentar en la misma pantalla.
+
+## Alcance documentado
+
+El Documento de Visión, el Glosario, el Informe Final MOANSO del equipo 2 y las matrices de actividades y trazabilidad distinguen captura del pedido, comanda de cocina, despacho, cobro, abastecimiento, calidad y consulta de ventas. El portal conserva los medios efectivo, Yape, Plin, tarjeta y transferencia. El comprobante del portal es un registro interno. La emisión fiscal electrónica, el prepago de delivery, la fidelización y los controles de higiene necesitan una implementación adicional. La matriz deja pendiente definir cuándo descontar el consumo de ingredientes por receta.
+
+El navegador recibe únicamente la clave publicable. PostgreSQL aplica RLS y las funciones validan el rol de quien escribe. Conserva la contraseña de PostgreSQL y las claves secretas en el entorno de administración. [Claves API](https://supabase.com/docs/guides/getting-started/api-keys) · [Permisos de Storage](https://supabase.com/docs/guides/storage/security/access-control)

@@ -1,14 +1,41 @@
-import { catalog, categories as menuCategories } from "./catalog.js";
-/* Modelo de demostración por pestaña. El esquema para Supabase se entrega por separado. */
+import { db, result, rpc, productFromRow, loadShift } from "./database.js";
+import { openProductEditor } from "./products.js";
+import { exportSales } from "./sales-export.js";
+import { categories as menuCategories } from "./catalog.js";
 function localDateISO(daysOffset = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + daysOffset);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  const today = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Lima",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  const date = new Date(today + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate()+daysOffset);
+  return date.toISOString().slice(0,10);
 }
-
+const roleCodes = {admin:"admin",mesero:"waiter",cocina:"cook",delivery:"delivery"};
+let profile;
+let busy = false;
+async function refresh() {
+  const current = profile;
+  const today=localDateISO();
+  const [snapshot,todaySales] = await Promise.all([loadShift(current,model.salesFilter),
+    current.rol==="admin" ? rpc("ventas_intervalo",{desde:today,hasta:today}) : []]);
+  snapshot.todaySales=todaySales;
+  if (current !== profile) return;
+  Object.assign(model,snapshot);
+}
+async function operation(task) {
+  if (busy) return;
+  busy = true;
+  try { await task(); }
+  catch (error) { showToast(error.message,"warning"); }
+  finally { busy = false; }
+}
+async function commit(name,args,done) {
+  await operation(async () => {
+    await rpc(name,args);
+    done?.();
+    await refresh();
+    renderPage();
+    showToast("Cambios guardados.");
+  });
+}
 const model = {
   currentRole: null,
   currentPage: "dashboard",
@@ -16,10 +43,7 @@ const model = {
   currentIncidentOrderId: null,
   stockIncidents: [],
   deliveryIncidents: [],
-  purchaseOrders: [
-    { id: "ABS-0021", status: "Pendiente", items: ["Carne de hamburguesa", "Aceite"] },
-    { id: "ABS-0022", status: "Pendiente", items: ["Pollo"] }
-  ],
+  purchaseOrders: [],
   receipts: [],
   salesFilter: { startDate: localDateISO(-6), endDate: localDateISO() },
   comanda: {
@@ -32,10 +56,10 @@ const model = {
     editingOrderId: null
   },
   roles: {
-    admin: { label: "Administrador", user: "Gabriela Mendoza", username: "admin", password: "demo123", initials: "GM", pages: ["dashboard", "orders", "products", "inventory", "sales", "users", "reports"], canCreateOrders: true },
-    waiter: { label: "Mesero", user: "Luis Castillo", username: "mesero", password: "demo123", initials: "LC", pages: ["dashboard", "orders"], canCreateOrders: true },
-    cook: { label: "Cocinero", user: "Diego Rojas", username: "cocinero", password: "demo123", initials: "DR", pages: ["dashboard", "orders"], navigationLabels: { orders: "Monitor de cocina" } },
-    delivery: { label: "Delivery", user: "Marco Vásquez", username: "delivery", password: "demo123", initials: "MV", pages: ["dashboard", "orders"], orderChannel: "Delivery", navigationLabels: { orders: "Mis entregas" } }
+    admin: { label: "Administrador", pages: ["dashboard", "orders", "products", "inventory", "sales", "users", "reports"], canCreateOrders: true },
+    waiter: { label: "Mesero", pages: ["dashboard", "orders"], canCreateOrders: true },
+    cook: { label: "Cocinero", pages: ["dashboard", "orders"], navigationLabels: { orders: "Monitor de cocina" } },
+    delivery: { label: "Delivery", pages: ["dashboard", "orders"], orderChannel: "Delivery", navigationLabels: { orders: "Mis entregas" } }
   },
   navigation: [
     { id: "dashboard", label: "Panel principal", icon: "bi-grid-1x2" },
@@ -46,39 +70,7 @@ const model = {
     { id: "users", label: "Usuarios", icon: "bi-people" },
     { id: "reports", label: "Reportes", icon: "bi-bar-chart-line" }
   ],
-  products: catalog.map(item => ({ ...item, available: true })),
-  orders: [
-    { id: "PED-1049", customer: "Cliente de prueba", product: "Burger doble G&M", items: [{ productId: "P-002", name: "Burger doble G&M", category: "Hamburguesas", price: 26, quantity: 1, note: "Sin cebolla" }], channel: "Delivery", address: "Dirección de ejemplo, Cajamarca", assignedDelivery: "Marco Vásquez", time: "12:12", createdAt: Date.now() - 23 * 60 * 1000, total: 26, status: "Listo" },
-    { id: "PED-1048", customer: "María Paredes", product: "Burger doble G&M", items: [{ productId: "P-002", name: "Burger doble G&M", category: "Hamburguesas", price: 26, quantity: 1, note: "Sin cremas; ají aparte" }], channel: "Delivery", address: "Dirección de ejemplo, Cajamarca", assignedDelivery: "Marco Vásquez", time: "12:04", createdAt: Date.now() - 31 * 60 * 1000, total: 31, status: "En preparación" },
-    { id: "PED-1047", customer: "José Díaz", product: "Salchipapa clásica", items: [{ productId: "salchipapas-salchipapa-clasica", name: "Salchipapa clásica", category: "Salchipapas", price: 7.5, quantity: 1, note: "Sin cebolla" }], channel: "En tienda", time: "11:58", createdAt: Date.now() - 37 * 60 * 1000, total: 7.5, status: "Pendiente" },
-    { id: "PED-1046", customer: "Ana Salazar", product: "Burger clásica", items: [{ productId: "P-001", name: "Burger clásica", category: "Hamburguesas", price: 18, quantity: 1, note: "Término medio" }], channel: "Para llevar", time: "11:42", createdAt: Date.now() - 52 * 60 * 1000, total: 18, status: "Listo" },
-    { id: "PED-1045", customer: "Pedro Rojas", product: "Burger doble G&M", channel: "En tienda", time: "11:25", total: 26, status: "Completado" },
-    { id: "PED-1044", customer: "Lucía Vera", product: "Combo familiar", channel: "Delivery", address: "Dirección de ejemplo, Cajamarca", assignedDelivery: "Marco Vásquez", time: "11:10", total: 54, status: "Entregado" },
-    { id: "PED-1043", customer: "Carlos León", product: "Papas crocantes", channel: "Para llevar", time: "10:52", total: 9, status: "Cancelado" }
-  ],
-  inventory: [
-    { name: "Carne de hamburguesa", category: "Carnes", stock: 8, unit: "kg", minimum: 10 },
-    { name: "Papas", category: "Congelados", stock: 16, unit: "kg", minimum: 20 },
-    { name: "Pollo", category: "Carnes", stock: 12, unit: "kg", minimum: 10 },
-    { name: "Arroz", category: "Abarrotes", stock: 18, unit: "kg", minimum: 8 },
-    { name: "Aceite", category: "Abarrotes", stock: 4, unit: "L", minimum: 6 },
-    { name: "Cremas", category: "Salsas", stock: 9, unit: "L", minimum: 5 },
-    { name: "Empaques", category: "Descartables", stock: 120, unit: "unid.", minimum: 50 }
-  ],
-  sales: [
-    { id: "V-0861", receipt: "B001-00861", customer: "Pedro Rojas", date: localDateISO(), channel: "En tienda", method: "Yape/Plin", total: 26 },
-    { id: "V-0860", receipt: "B001-00860", customer: "Lucía Vera", date: localDateISO(), channel: "Delivery", method: "Efectivo", total: 54 },
-    { id: "V-0859", receipt: "B001-00859", customer: "Carlos León", date: localDateISO(-1), channel: "Para llevar", method: "Tarjeta", total: 9 },
-    { id: "V-0858", receipt: "B001-00858", customer: "Diana Ruiz", date: localDateISO(-2), channel: "Delivery", method: "Yape/Plin", total: 31 },
-    { id: "V-0857", receipt: "B001-00857", customer: "Ana Salazar", date: localDateISO(-3), channel: "En tienda", method: "Efectivo", total: 49 },
-    { id: "V-0856", receipt: "B001-00856", customer: "José Díaz", date: localDateISO(-5), channel: "Para llevar", method: "Tarjeta", total: 18 }
-  ],
-  users: [
-    { name: "Gabriela Mendoza", email: "gabriela@burgersgm.pe", role: "Administrador", status: "Activo" },
-    { name: "Luis Castillo", email: "luis@burgersgm.pe", role: "Mesero", status: "Activo" },
-    { name: "Diego Rojas", email: "diego@burgersgm.pe", role: "Cocinero", status: "Activo" },
-    { name: "Marco Vásquez", email: "marco@burgersgm.pe", role: "Delivery", status: "Activo" }
-  ]
+  products: [], orders: [], inventory: [], sales: [], users: []
 };
 
 
@@ -186,7 +178,7 @@ function orderRows(orders) {
 }
 
 function getVisibleOrders() {
-  if (model.currentRole === "delivery") return model.orders.filter((order) => order.channel === "Delivery" && order.assignedDelivery === role().user && ["Listo", "En camino", "Entregado"].includes(order.status));
+  if (model.currentRole === "delivery") return model.orders.filter((order) => order.channel === "Delivery" && order.assignedId === profile.usuario && ["Listo", "En camino", "Entregado"].includes(order.status));
   return model.orders.filter((order) => !role().orderChannel || order.channel === role().orderChannel);
 }
 
@@ -206,6 +198,9 @@ function queueContent() {
     <div class="queue-detail"><p>${safe(order.product)}</p><p>${money(order.total)} · ${safe(order.time)}</p>
     ${order.assignedDelivery ? `<p>Repartidor: ${safe(order.assignedDelivery)}</p>` : ""}
     ${order.items?.filter(i => i.note).map(i => `<p>${safe(i.name)} · ${safe(i.note)}</p>`).join("") || ""}
+    ${order.channel==="Delivery" && order.status!=="En camino" ? `<label class="form-label">Asignar repartidor
+      <select class="form-select" data-dispatch="${safe(order.id)}"><option value="">Selecciona al repartidor</option>
+      ${model.users.filter(u=>u.activo && u.rol==="delivery").map(u=>`<option value="${safe(u.usuario)}" ${u.usuario===order.assignedId?"selected":""}>${safe(u.nombre)}</option>`).join("")}</select></label>` : ""}
     ${collectionButton(order)}</div></details>`).join("") || '<p class="queue-empty">No quedan pedidos en esta etapa.</p>';
 }
 
@@ -216,7 +211,7 @@ function collectionButton(order) {
 
 function dashboardView() {
   if (model.currentRole !== "admin") return staffDashboardView();
-  const sales = model.sales.filter(sale => sale.date === localDateISO());
+  const sales = model.todaySales || [];
   const critical = model.inventory.filter(i => i.stock <= i.minimum);
   const incidents = [...model.stockIncidents.map(i => ({...i, area: "Cocina"})),
     ...model.deliveryIncidents.map(i => ({...i, area: "Delivery"}))].sort((a,b) => b.createdAt - a.createdAt);
@@ -339,7 +334,7 @@ function renderMenuProducts() {
   }
   grid.innerHTML = products.map((product) => `<div class="col"><article class="card menu-product-card h-100 border">
     <div class="card-body d-flex flex-column">
-      <div class="d-flex justify-content-between align-items-start gap-2"><span class="product-thumb"><img src="../${safe(product.image)}" alt="" loading="lazy" width="44" height="44"></span><span class="badge ${product.available ? "bg-success" : "bg-danger"}">${product.available ? "Disponible" : "Agotado"}</span></div>
+      <div class="d-flex justify-content-between align-items-start gap-2"><span class="product-thumb"><img src="${safe(product.image)}" alt="" loading="lazy" width="44" height="44"></span><span class="badge ${product.available ? "bg-success" : "bg-danger"}">${product.available ? "Disponible" : "Agotado"}</span></div>
       <div class="mt-3"><h3 class="h6 fw-bold mb-1">${safe(product.name)}</h3><div class="small text-secondary">${safe(product.category)}</div></div>
       <div class="d-flex align-items-center justify-content-between gap-2 mt-auto pt-3"><span class="fw-bold">${money(product.price)}</span>
         <button type="button" class="btn btn-danger btn-sm" data-add-product="${safe(product.id)}" ${product.available && product.price != null ? "" : "disabled"}><i class="bi bi-plus-lg me-1"></i>Agregar</button>
@@ -494,7 +489,7 @@ function kitchenOrderCard(order) {
       <div class="card-body pt-3">
         <div class="d-flex justify-content-between align-items-center mb-2"><h3 class="small text-uppercase fw-bold text-secondary mb-0">Comanda</h3>${statusPill(order.status)}</div>
         ${items.map((item) => `<div class="kitchen-product-row d-flex gap-2 mb-2"><span class="badge text-bg-dark align-self-start">${Number(item.quantity) || 1}×</span><div class="fw-semibold">${safe(item.name || order.product)}</div></div>${item.note ? `<div class="alert alert-warning py-1 px-2 mb-2 small"><i class="bi bi-exclamation-triangle-fill me-1"></i>${safe(item.note)}</div>` : ""}`).join("")}
-        ${orderIncidents.map((incident) => `<div class="alert alert-danger py-1 px-2 mb-2 small"><i class="bi bi-exclamation-octagon-fill me-1"></i>${safe(incident.ingredient)} · ${safe(incident.level)}${incident.detail ? `: ${safe(incident.detail)}` : ""}</div>`).join("")}
+        ${orderIncidents.map((incident) => `<div class="alert alert-danger py-1 px-2 mb-2 small"><i class="bi bi-exclamation-octagon-fill me-1"></i>${safe(incident.detail)}</div>`).join("")}
       </div>
       <div class="card-footer bg-white border-0 pt-0">
         <button type="button" class="btn ${nextStatus ? "btn-danger" : "btn-outline-success"} w-100 mb-2" data-kitchen-advance="${safe(order.id)}" ${nextStatus ? "" : "disabled"}>
@@ -515,7 +510,7 @@ function kitchenMonitorView() {
   const pendingCount = activeOrders.filter((order) => order.status === "Pendiente").length;
   const preparingCount = activeOrders.filter((order) => order.status === "En preparación").length;
   const incidents = model.stockIncidents.slice(-3).reverse();
-  const incidentAlerts = incidents.length ? `<div class="alert alert-danger border-0 mb-3"><strong><i class="bi bi-exclamation-octagon-fill me-2"></i>Incidencias de stock reportadas</strong><ul class="mb-0 mt-2">${incidents.map((incident) => `<li>${safe(incident.ingredient)} (${safe(incident.level)}) · ${safe(incident.orderId)}</li>`).join("")}</ul></div>` : "";
+  const incidentAlerts = incidents.length ? `<div class="alert alert-danger border-0 mb-3"><strong><i class="bi bi-exclamation-octagon-fill me-2"></i>Incidencias de stock reportadas</strong><ul class="mb-0 mt-2">${incidents.map((incident) => `<li>${safe(incident.detail)} · ${safe(incident.orderId)}</li>`).join("")}</ul></div>` : "";
   return `${pageHeader("Monitor de cocina", "Prioriza las comandas por tiempo de espera y mantén el equipo al día.", '<span class="badge rounded-pill text-bg-success-subtle text-success py-2 px-3"><i class="bi bi-broadcast me-1"></i>En vivo</span>')}
     ${incidentAlerts}
     <div class="kitchen-board rounded-4 p-3 p-lg-4">
@@ -551,9 +546,9 @@ function productCards() {
   const matches = model.products.filter(p => p.name.toLocaleLowerCase().includes(productSearch.trim().toLocaleLowerCase()));
   if (!matches.length) return "<p>No hay productos con ese nombre.</p>";
   return matches.map((product) => `<div class="col-12 col-md-6 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-      <div class="d-flex align-items-start justify-content-between"><span class="product-thumb"><img src="../${safe(product.image)}" alt="" loading="lazy" width="44" height="44"></span><span class="badge rounded-pill ${product.available ? "text-bg-success" : "text-bg-secondary"}">${product.available ? "Disponible" : "Agotado"}</span></div>
+      <div class="d-flex align-items-start justify-content-between"><span class="product-thumb"><img src="${safe(product.image)}" alt="" loading="lazy" width="44" height="44"></span><span class="badge rounded-pill ${product.available ? "text-bg-success" : "text-bg-secondary"}">${product.available ? "Disponible" : "Agotado"}</span></div>
       <h2 class="h6 fw-bold mt-3 mb-1">${safe(product.name)}</h2><div class="text-secondary small">${safe(product.category)} · ${safe(product.id)}</div>
-      <div class="d-flex justify-content-between align-items-center mt-3"><span class="fw-bold">${money(product.price)}</span><button class="btn btn-sm btn-outline-primary" data-availability="${safe(product.id)}">${product.available ? "Marcar agotado" : "Habilitar"}</button></div>
+      <div class="d-flex justify-content-between align-items-center mt-3"><span class="fw-bold">${money(product.price)}</span><button class="btn btn-sm btn-outline-primary" data-edit-product="${safe(product.id)}">Editar producto</button></div>
     </div></div></div>`).join("");
 }
 
@@ -654,14 +649,14 @@ function salesReportResults() {
       ${byMethod.map((item) => statCard(item.method, money(item.total), item.method === "Efectivo" ? "bi-cash" : item.method === "Tarjeta" ? "bi-credit-card" : "bi-phone", item.method === "Efectivo" ? "text-primary bg-danger-subtle" : item.method === "Tarjeta" ? "text-info bg-info-subtle" : "text-warning bg-warning-subtle", "Total por medio de pago")).join("")}
     </div>
     <div class="card border-0 shadow-sm">
-      <div class="card-body pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="panel-title mb-1">Detalle de ventas y cuadre</h2><p class="text-secondary small mb-0">${safe(model.salesFilter.startDate)} al ${safe(model.salesFilter.endDate)}</p></div><button type="button" class="btn btn-outline-primary btn-sm" id="downloadSalesPdf"><i class="bi bi-file-earmark-pdf me-1"></i>Descargar Reporte PDF</button></div>
+      <div class="card-body pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="panel-title mb-1">Detalle de ventas y cuadre</h2><p class="text-secondary small mb-0">${safe(model.salesFilter.startDate)} al ${safe(model.salesFilter.endDate)}</p></div><button type="button" class="btn btn-primary btn-sm" id="downloadSalesXlsx">Descargar Excel (.xlsx)</button><button type="button" class="btn btn-outline-primary btn-sm" id="downloadSalesPdf"><i class="bi bi-file-earmark-pdf me-1"></i>Descargar Reporte PDF</button></div>
       <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Fecha</th><th>N.° comprobante</th><th>Cliente</th><th>Canal</th><th>Método de pago</th><th class="text-end">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
     </div>`;
 }
 
 function usersView() {
   return `${pageHeader("Equipo del local", "Consulta los permisos de cada integrante del equipo.")}
-    <div class="work-panel">${Object.values(model.roles).map(account => `<details class="queue-order">
+    <div class="work-panel">${model.users.map(user => ({...model.roles[roleCodes[user.rol]], user:user.nombre, label:model.roles[roleCodes[user.rol]].label + (user.activo ? "" : " · Inactivo")})).map(account => `<details class="queue-order">
     <summary><span><b>${safe(account.user)}</b><small>${safe(account.label)}</small></span><span>Permisos</span>${icon("bi-chevron-down")}</summary>
     <div class="queue-detail">${account.pages.map(page => safe(account.navigationLabels?.[page] || model.navigation.find(item => item.id === page).label)).join(" · ")}</div>
     </details>`).join("")}</div>`;
@@ -697,7 +692,7 @@ function updateInventoryTable(forceLowStock) {
   if (tableBody) tableBody.innerHTML = inventoryRows();
 }
 
-function submitSalesQuery() {
+async function submitSalesQuery() {
   if (!model.sessionActive || model.currentRole !== "admin") return;
   const startDate = document.getElementById("salesStartDate").value;
   const endDate = document.getElementById("salesEndDate").value;
@@ -710,10 +705,11 @@ function submitSalesQuery() {
   } else if (startDate > endDate) {
     error.textContent = "La fecha de inicio no puede ser posterior a la fecha de fin.";
   } else {
+    model.sales = await rpc("ventas_intervalo",{desde:startDate,hasta:endDate});
     model.salesFilter = { startDate, endDate };
     error.classList.add("d-none");
     document.getElementById("salesReportResults").innerHTML = salesReportResults();
-    return;
+    return true;
   }
   error.classList.remove("d-none");
 }
@@ -726,10 +722,7 @@ function generateSupplyOrder() {
     showToast("Todos los insumos críticos ya están cubiertos o sobre el mínimo.", "warning");
     return;
   }
-  const nextNumber = Math.max(0, ...model.purchaseOrders.map((order) => Number(order.id.split("-")[1]) || 0)) + 1;
-  model.purchaseOrders.push({ id: `ABS-${String(nextNumber).padStart(4, "0")}`, status: "Pendiente", items: criticalItems, date: localDateISO() });
-  renderPage();
-  showToast(`Orden ABS-${String(nextNumber).padStart(4, "0")} generada para ${criticalItems.length} insumos.`);
+  commit("solicitar_abastecimiento",{p_insumos:model.inventory.filter(i=>criticalItems.includes(i.name)).map(i=>i.id)});
 }
 
 function registerPurchaseReceipt(event) {
@@ -745,26 +738,14 @@ function registerPurchaseReceipt(event) {
   const orderId = document.getElementById("receiptOrder").value;
   const purchase = model.purchaseOrders.find(o => o.id === orderId && o.status === "Pendiente");
   if (orderId && (!purchase || !purchase.items.includes(ingredientName) || purchase.received?.includes(ingredientName))) return;
-  if (accepted && purchase && document.getElementById("receiptComplete").checked) {
-    purchase.received = [...(purchase.received || []), ingredientName];
-    if (purchase.items.every(name => purchase.received.includes(name))) purchase.status = "Recibida";
-  }
-  if (accepted) ingredient.stock = Number((ingredient.stock + quantity).toFixed(2));
-  model.receipts.push({
-    date: localDateISO(),
-    orderId,
-    ingredient: ingredient.name,
-    quantity,
-    unit: ingredient.unit,
-    supplier,
-    quality
+  const form=event.currentTarget;
+  const signature=JSON.stringify([orderId,ingredient.id,supplier,quantity,accepted,document.getElementById("receiptComplete").checked]);
+  if (form.dataset.signature!==signature) { form.dataset.requestId=crypto.randomUUID(); form.dataset.signature=signature; }
+  commit("recibir_insumo",{p_id:form.dataset.requestId,p_orden:orderId || null,p_insumo:ingredient.id,p_proveedor:supplier,
+    p_cantidad:quantity,p_conforme:accepted,p_completa:Boolean(purchase && document.getElementById("receiptComplete").checked)},()=>{
+    delete form.dataset.signature;
+    bootstrap.Modal.getInstance(document.getElementById("purchaseReceiptModal")).hide();
   });
-  bootstrap.Modal.getInstance(document.getElementById("purchaseReceiptModal")).hide();
-  renderPage();
-  showToast(accepted
-    ? `Recepción conforme registrada. Stock de ${ingredient.name} actualizado.`
-    : `Recepción de ${ingredient.name} marcada como No Conforme / Devolución; el stock no se modificó.`,
-  accepted ? "success" : "warning");
 }
 
 function downloadSalesReport() {
@@ -785,6 +766,7 @@ function showToast(message, type = "success") {
 }
 
 function resetComanda() {
+  delete model.comanda.requestId;
   model.comanda.items = [];
   model.comanda.channel = "Salón - Mesa 01";
   model.comanda.customer = "";
@@ -813,37 +795,14 @@ function sendComanda() {
     return;
   }
   if (!items.length) return;
-  const orderData = {
-    customer: model.comanda.customer.trim() || "Cliente mostrador",
-    product: items.map((item) => `${item.quantity}× ${item.name}`).join(", "),
-    items,
-    channel: model.comanda.channel,
-    address: model.comanda.channel === "Delivery" ? model.comanda.address.trim() : "",
-    assignedDelivery: model.comanda.channel === "Delivery" ? model.roles.delivery.user : "",
-    total: Number(comandaTotal().toFixed(2)),
-    time: new Intl.DateTimeFormat("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()),
-    status: "Pendiente"
-  };
-  let message;
-  if (model.comanda.editingOrderId) {
-    const existing = model.orders.find((order) => order.id === model.comanda.editingOrderId);
-    if (!existing || existing.status !== "Pendiente" || items.some((item) => item.category === "Hamburguesas")) {
-      error.textContent = "No se pueden modificar hamburguesas ni pedidos que ya estén en preparación.";
-      error.classList.remove("d-none");
-      return;
-    }
-    Object.assign(existing, orderData);
-    message = `Se guardaron los cambios de ${existing.id}.`;
-  } else {
-    const nextNumber = Math.max(...model.orders.map((order) => Number(order.id.split("-")[1]))) + 1;
-    const newOrder = { id: `PED-${nextNumber}`, createdAt: Date.now(), ...orderData };
-    model.orders.unshift(newOrder);
-    message = `Comanda ${newOrder.id} enviada a cocina.`;
-  }
-  resetComanda();
-  updateOrderEntryView();
-  renderNavigation();
-  showToast(message);
+  const draft=model.comanda;
+  const channel=draft.channel==="Delivery"?"delivery":draft.channel==="Para llevar"?"recojo":"salon";
+  draft.requestId ??= crypto.randomUUID();
+  commit(draft.editingOrderId?"editar_pedido":"registrar_pedido",{
+    p_id:draft.editingOrderId || draft.requestId,p_canal:channel,
+    p_items:items.map(i=>({producto:i.productId,cantidad:i.quantity,observacion:i.note})),
+    p_contacto:{cliente:draft.customer.trim(),direccion:channel==="delivery"?draft.address.trim():null,mesa:channel==="salon"?draft.channel:null}
+  },resetComanda);
 }
 
 function beginOrderEdit(orderId) {
@@ -897,7 +856,10 @@ function login(roleId) {
 }
 
 function logout() {
+  profile=null;
   model.sessionActive = false;
+  Object.assign(model,{products:[],orders:[],users:[],inventory:[],sales:[],stockIncidents:[],deliveryIncidents:[],receipts:[],purchaseOrders:[]});
+  document.getElementById("appContent").replaceChildren();
   model.currentRole = null;
   model.currentPage = "dashboard";
   resetComanda();
@@ -914,7 +876,7 @@ function logout() {
   clearLoginError();
 }
 
-document.getElementById("loginForm").addEventListener("submit", (event) => {
+document.getElementById("loginForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   clearLoginError();
   const usernameInput = document.getElementById("loginUsername");
@@ -925,17 +887,25 @@ document.getElementById("loginForm").addEventListener("submit", (event) => {
   if (!password) passwordInput.classList.add("is-invalid");
   if (!username || !password) return;
 
-  const match = Object.entries(model.roles).find(([, account]) =>
-    account.username === username && account.password === password);
-  if (!match) {
-    showLoginError("Usuario o contraseña incorrectos. Revisa tus datos e inténtalo nuevamente.");
-    usernameInput.classList.add("is-invalid");
-    passwordInput.classList.add("is-invalid");
-    usernameInput.parentElement.querySelector(".invalid-feedback").textContent = "Verifica tus credenciales.";
-    passwordInput.parentElement.querySelector(".invalid-feedback").textContent = "Verifica tus credenciales.";
-    return;
-  }
-  login(match[0]);
+  if (!db) { showLoginError("El acceso está pendiente de configuración por la administración."); return; }
+  const button = event.currentTarget.querySelector("[type=submit]");
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const {user} = await result(db.auth.signInWithPassword({email:username,password}));
+    profile = await result(db.from("personal").select("*").eq("usuario",user.id).eq("activo",true).maybeSingle());
+    if (!profile || !roleCodes[profile.rol]) throw new Error("No tienes un perfil activo. Consulta con la administración.");
+    const roleId=roleCodes[profile.rol];
+    Object.assign(model.roles[roleId],{user:profile.nombre,initials:profile.nombre.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join("")});
+    model.salesFilter={startDate:localDateISO(-6),endDate:localDateISO()};
+    await refresh();
+    passwordInput.value = "";
+    login(roleId);
+  } catch(error) {
+    profile=null;
+    await db.auth.signOut({scope:"local"});
+    showLoginError(error.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : error.message);
+  } finally { button.disabled = false; }
 });
 
 document.getElementById("loginForm").addEventListener("input", (event) => {
@@ -956,7 +926,7 @@ document.getElementById("togglePassword").addEventListener("click", (event) => {
 
 function canCollect(order) {
   if (!model.sessionActive || !order || order.paid) return false;
-  if (model.currentRole === "delivery") return order.status === "En camino" && order.channel === "Delivery" && order.assignedDelivery === role().user;
+  if (model.currentRole === "delivery") return order.status === "En camino" && order.channel === "Delivery" && order.assignedId === profile.usuario;
   return ["admin", "waiter"].includes(model.currentRole) && order.status === "Listo" && order.channel !== "Delivery";
 }
 
@@ -976,13 +946,7 @@ paymentDialog.querySelector("form").addEventListener("submit", event => {
   const order = model.orders.find(o => o.id === paymentDialog.dataset.orderId);
   const method = event.target.elements.method.value;
   if (!canCollect(order) || !paymentMethods.includes(method) || model.sales.some(s => s.orderId === order.id)) return;
-  model.sales.unshift({ id: "V-" + order.id, orderId: order.id, receipt: "INT-" + order.id,
-    customer: order.customer, channel: order.channel, date: localDateISO(), method, total: order.total });
-  order.paid = true;
-  order.status = order.channel === "Delivery" ? "Entregado" : "Completado";
-  paymentDialog.close();
-  renderPage();
-  showToast("Cobro registrado para " + order.id);
+  commit("cobrar_pedido",{p_pedido:order.id,p_medio:method},()=>paymentDialog.close());
 });
 
 document.addEventListener("click", (event) => {
@@ -1014,7 +978,11 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (event.target.closest("#querySalesReport")) {
-    submitSalesQuery();
+    operation(submitSalesQuery);
+    return;
+  }
+  if (event.target.closest("#downloadSalesXlsx")) {
+    operation(async()=>{ if (await submitSalesQuery()) await exportSales(model.sales,model.salesFilter.startDate,model.salesFilter.endDate); });
     return;
   }
   if (event.target.closest("#downloadSalesPdf")) {
@@ -1032,10 +1000,7 @@ document.addEventListener("click", (event) => {
     const nextStatus = { "Pendiente": "En preparación", "En preparación": "Listo" };
     if (!model.sessionActive || model.currentRole !== "cook") return;
     if (order && ["Pendiente", "En preparación"].includes(order.status) && nextStatus[order.status]) {
-      order.status = nextStatus[order.status];
-      order.startedAt = order.status === "En preparación" ? Date.now() : order.startedAt;
-      renderPage();
-      showToast(`${order.id} actualizado: ${order.status}`);
+      commit("avanzar_pedido",{p_pedido:order.id,p_destino:order.status==="Pendiente"?"preparando":"listo"});
     } else if (order) {
       showToast("Esta comanda ya no puede avanzar de estado.", "warning");
     }
@@ -1050,9 +1015,7 @@ document.addEventListener("click", (event) => {
       openCollection(order);
       return;
     }
-    order.status = "En camino";
-    renderPage();
-    showToast(`${order.id} actualizado: ${order.status}`);
+    commit("avanzar_pedido",{p_pedido:order.id,p_destino:"en_camino"});
     return;
   }
   const deliveryIncident = event.target.closest("[data-delivery-incident]");
@@ -1068,9 +1031,7 @@ document.addEventListener("click", (event) => {
     const order = getVisibleOrders().find((item) => item.id === saveDeliveryIncident.dataset.saveDeliveryIncident);
     const detail = document.getElementById(`delivery-incident-text-${saveDeliveryIncident.dataset.saveDeliveryIncident}`)?.value.trim();
     if (!order || !detail) { showToast("Describe la incidencia antes de guardarla.", "warning"); return; }
-    model.deliveryIncidents.push({ orderId: order.id, detail, createdAt: Date.now() });
-    renderPage();
-    showToast(`Incidencia registrada para ${order.id}.`, "warning");
+    commit("reportar_incidencia",{p_pedido:order.id,p_detalle:detail});
     return;
   }
   const menuCategory = event.target.closest("[data-menu-category]");
@@ -1129,10 +1090,7 @@ document.addEventListener("click", (event) => {
       showToast("No se pueden cancelar hamburguesas ni pedidos que ya estén en preparación.", "warning");
       return;
     }
-    order.status = "Cancelado";
-    updateOrderEntryView();
-    renderNavigation();
-    showToast(`${order.id} fue cancelado.`);
+    commit("avanzar_pedido",{p_pedido:order.id,p_destino:"cancelado"});
     return;
   }
   const pageLink = event.target.closest("[data-page]");
@@ -1175,18 +1133,19 @@ document.addEventListener("click", (event) => {
     updateInventoryTable(true);
     return;
   }
-  const availability = event.target.closest("[data-availability]");
-  if (availability && model.currentRole === "admin") {
-    const product = model.products.find(item => item.id === availability.dataset.availability);
-    if (product) {
-      product.available = !product.available;
+  const editProduct = event.target.closest("[data-edit-product]");
+  if (editProduct && model.currentRole === "admin") {
+    const index = model.products.findIndex(p=>p.id === editProduct.dataset.editProduct);
+    if (index>=0) openProductEditor(model.products[index], row=>{
+      model.products[index] = productFromRow(row);
       document.getElementById("productMatches").innerHTML = productCards();
-      document.querySelector(`[data-availability="${CSS.escape(product.id)}"]`)?.focus();
-    }
+      showToast("Producto actualizado en la carta.");
+    });
     return;
   }
+  if (event.target.closest("#reloadShift")) { operation(async()=>{ await refresh(); renderPage(); }); return; }
   if (event.target.closest("#logoutButton")) {
-    logout();
+    if (!busy) { logout(); void db.auth.signOut({scope:"local"}); }
   }
 });
 
@@ -1213,6 +1172,9 @@ document.addEventListener("input", (event) => {
   }
 });
 document.addEventListener("change", (event) => {
+  if (event.target.matches("[data-dispatch]") && event.target.value) {
+    commit("asignar_reparto",{p_pedido:event.target.dataset.dispatch,p_repartidor:event.target.value});
+  }
   if (event.target.id === "orderStatusFilter") updateOrderTable();
   if (event.target.id === "orderChannel") {
     model.comanda.channel = event.target.value;
@@ -1268,16 +1230,9 @@ document.getElementById("stockIncidentForm").addEventListener("submit", (event) 
   const level = document.getElementById("incidentLevel").value;
   const detail = document.getElementById("incidentDetail").value.trim();
   if (!ingredient || !level || !detail) return;
-  model.stockIncidents.push({
-    orderId: model.currentIncidentOrderId || "Cocina",
-    ingredient,
-    level,
-    detail,
-    createdAt: Date.now()
+  commit("reportar_incidencia",{p_pedido:order.id,p_detalle:[ingredient,level,detail].join(" · ")},()=>{
+    bootstrap.Modal.getInstance(document.getElementById("stockIncidentModal")).hide();
   });
-  bootstrap.Modal.getInstance(document.getElementById("stockIncidentModal")).hide();
-  if (model.currentPage === "orders") renderPage();
-  showToast(`Incidencia de ${ingredient} registrada para cocina.`, "warning");
 });
 
 document.getElementById("stockIncidentModal").addEventListener("hidden.bs.modal", () => {
