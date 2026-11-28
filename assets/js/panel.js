@@ -1,4 +1,5 @@
-/* Demo model: replace this in a later stage with SQL Server-backed MVC endpoints. */
+import { catalog, categories as menuCategories } from "./catalog.js";
+/* Modelo de demostración por pestaña. El esquema para Supabase se entrega por separado. */
 function localDateISO(daysOffset = 0) {
   const date = new Date();
   date.setDate(date.getDate() + daysOffset);
@@ -45,21 +46,11 @@ const model = {
     { id: "users", label: "Usuarios", icon: "bi-people" },
     { id: "reports", label: "Reportes", icon: "bi-bar-chart-line" }
   ],
-  products: [
-    { id: "P-001", name: "Burger clásica", category: "Hamburguesas", price: 18, icon: "bi-egg-fried", available: true },
-    { id: "P-002", name: "Burger doble G&M", category: "Hamburguesas", price: 26, icon: "bi-egg-fried", available: true },
-    { id: "P-003", name: "Salchipapa clásica", category: "Salchipapas", price: 18, icon: "bi-box", available: true },
-    { id: "P-004", name: "Gaseosa personal", category: "Bebidas", price: 5, icon: "bi-cup-straw", available: true },
-    { id: "P-005", name: "Combo familiar", category: "Combos", price: 49, icon: "bi-bag-heart", available: true },
-    { id: "P-006", name: "Alitas BBQ (6 piezas)", category: "Alitas", price: 24, icon: "bi-fire", available: true },
-    { id: "P-007", name: "Alitas acevichadas (6 piezas)", category: "Alitas", price: 25, icon: "bi-fire", available: false },
-    { id: "P-008", name: "Pollo broaster personal", category: "Broaster", price: 22, icon: "bi-egg-fried", available: true },
-    { id: "P-009", name: "Chicha morada", category: "Bebidas", price: 7, icon: "bi-cup-straw", available: true }
-  ],
+  products: catalog.map(item => ({ ...item, available: true })),
   orders: [
     { id: "PED-1049", customer: "Cliente de prueba", product: "Burger doble G&M", items: [{ productId: "P-002", name: "Burger doble G&M", category: "Hamburguesas", price: 26, quantity: 1, note: "Sin cebolla" }], channel: "Delivery", address: "Dirección de ejemplo, Cajamarca", assignedDelivery: "Marco Vásquez", time: "12:12", createdAt: Date.now() - 23 * 60 * 1000, total: 26, status: "Listo" },
     { id: "PED-1048", customer: "María Paredes", product: "Burger doble G&M", items: [{ productId: "P-002", name: "Burger doble G&M", category: "Hamburguesas", price: 26, quantity: 1, note: "Sin cremas; ají aparte" }], channel: "Delivery", address: "Dirección de ejemplo, Cajamarca", assignedDelivery: "Marco Vásquez", time: "12:04", createdAt: Date.now() - 31 * 60 * 1000, total: 31, status: "En preparación" },
-    { id: "PED-1047", customer: "José Díaz", product: "Combo familiar", items: [{ productId: "P-005", name: "Combo familiar", category: "Combos", price: 49, quantity: 1, note: "Sin cebolla" }], channel: "En tienda", time: "11:58", createdAt: Date.now() - 37 * 60 * 1000, total: 49, status: "Pendiente" },
+    { id: "PED-1047", customer: "José Díaz", product: "Salchipapa clásica", items: [{ productId: "salchipapas-salchipapa-clasica", name: "Salchipapa clásica", category: "Salchipapas", price: 7.5, quantity: 1, note: "Sin cebolla" }], channel: "En tienda", time: "11:58", createdAt: Date.now() - 37 * 60 * 1000, total: 7.5, status: "Pendiente" },
     { id: "PED-1046", customer: "Ana Salazar", product: "Burger clásica", items: [{ productId: "P-001", name: "Burger clásica", category: "Hamburguesas", price: 18, quantity: 1, note: "Término medio" }], channel: "Para llevar", time: "11:42", createdAt: Date.now() - 52 * 60 * 1000, total: 18, status: "Listo" },
     { id: "PED-1045", customer: "Pedro Rojas", product: "Burger doble G&M", channel: "En tienda", time: "11:25", total: 26, status: "Completado" },
     { id: "PED-1044", customer: "Lucía Vera", product: "Combo familiar", channel: "Delivery", address: "Dirección de ejemplo, Cajamarca", assignedDelivery: "Marco Vásquez", time: "11:10", total: 54, status: "Entregado" },
@@ -90,7 +81,7 @@ const model = {
   ]
 };
 
-const menuCategories = ["Todas", "Hamburguesas", "Alitas", "Salchipapas", "Broaster", "Bebidas", "Combos"];
+
 
 const pageDetails = {
   dashboard: { title: "¡Buenos días, Gabriela! 👋", subtitle: "Aquí tienes el resumen de tu negocio para hoy." },
@@ -102,7 +93,7 @@ const pageDetails = {
   reports: { title: "Reportes", subtitle: "Revisa el rendimiento de tu negocio." }
 };
 
-const money = (amount) => `S/ ${Number(amount).toFixed(2)}`;
+const money = (amount) => amount == null ? "Por confirmar" : `S/ ${Number(amount).toFixed(2)}`;
 const icon = (name, extra = "") => `<i class="bi ${name}${extra ? ` ${extra}` : ""}" aria-hidden="true"></i>`;
 const safe = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 const role = () => model.roles[model.currentRole];
@@ -141,12 +132,12 @@ function statusPill(status) {
   return `<span class="status-pill ${classes[status] || "status-completed"}">${safe(status)}</span>`;
 }
 
-function orderRows(orders, allowUpdate = false) {
+function orderRows(orders) {
   if (!orders.length) return '<tr><td colspan="6"><div class="empty-state"><i class="bi bi-inbox"></i>No hay pedidos que coincidan con los filtros.</div></td></tr>';
   return orders.map((order) => `<tr>
     <td class="fw-semibold">${safe(order.id)}</td><td>${safe(order.customer)}<div class="text-secondary small">${safe(order.channel)}</div></td>
     <td>${safe(order.product)}</td><td>${safe(order.time)}</td><td>${statusPill(order.status)}</td>
-    <td class="text-end fw-semibold">${money(order.total)}${allowUpdate && ["Pendiente", "En preparación", "Listo"].includes(order.status) ? `<button class="btn btn-sm btn-light ms-2" data-advance-order="${safe(order.id)}" title="Avanzar estado" aria-label="Avanzar estado">${icon("bi-arrow-right")}</button>` : ""}</td>
+    <td class="text-end fw-semibold">${money(order.total)}</td>
   </tr>`).join("");
 }
 
@@ -155,34 +146,56 @@ function getVisibleOrders() {
   return model.orders.filter((order) => !role().orderChannel || order.channel === role().orderChannel);
 }
 
+const queueGroups = {
+  Todos: ["Pendiente", "En preparación", "Listo", "En camino"],
+  Cocina: ["Pendiente", "En preparación"],
+  Despacho: ["Listo", "En camino"]
+};
+const paymentMethods = ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"];
+let queueFilter = "Todos";
+
+function queueContent() {
+  const orders = model.orders.filter(order => queueGroups[queueFilter].includes(order.status));
+  return orders.map(order => `<details class="queue-order">
+    <summary><span><b>${safe(order.id)}</b><small>${safe(order.channel)} · ${safe(order.customer)}</small></span>
+    ${statusPill(order.status)}${icon("bi-chevron-down")}</summary>
+    <div class="queue-detail"><p>${safe(order.product)}</p><p>${money(order.total)} · ${safe(order.time)}</p>
+    ${order.assignedDelivery ? `<p>Repartidor: ${safe(order.assignedDelivery)}</p>` : ""}
+    ${order.items?.filter(i => i.note).map(i => `<p>${safe(i.name)} · ${safe(i.note)}</p>`).join("") || ""}
+    ${collectionButton(order)}</div></details>`).join("") || '<p class="queue-empty">No quedan pedidos en esta etapa.</p>';
+}
+
+function collectionButton(order) {
+  if (!["admin", "waiter"].includes(model.currentRole) || order.channel === "Delivery" || order.status !== "Listo" || order.paid) return "";
+  return `<button type="button" class="btn btn-primary btn-sm" data-collect="${safe(order.id)}">Registrar cobro</button>`;
+}
+
 function dashboardView() {
+  if (model.currentRole === "cook") return kitchenMonitorView();
   if (model.currentRole !== "admin") return staffDashboardView();
-  const activeOrders = getVisibleOrders().filter((order) => ["Pendiente", "En preparación", "Listo"].includes(order.status));
-  const recentOrders = getVisibleOrders().slice(0, 4);
-  const todaySales = model.sales.filter((sale) => sale.date === localDateISO());
-  const productCounts = new Map();
-  model.orders.forEach((order) => (order.items || []).forEach((item) => productCounts.set(item.name, (productCounts.get(item.name) || 0) + item.quantity)));
-  const topProducts = [...productCounts].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const maxProductCount = topProducts[0]?.[1] || 1;
-  return `${pageHeader(pageDetails.dashboard.title, pageDetails.dashboard.subtitle, '<a href="#" class="btn btn-primary" data-page="orders"><i class="bi bi-plus-lg me-1"></i>Nuevo pedido</a>')}
-    <div class="alert alert-info small">Datos de demostración en este navegador. No representan operaciones reales ni incluyen los pedidos enviados por WhatsApp.</div>
-    <div class="row g-3 mb-4">
-      ${statCard("Ventas de muestra hoy", money(todaySales.reduce((total, sale) => total + sale.total, 0)), "bi-currency-dollar", "text-success bg-success-subtle", `${todaySales.length} registros de ejemplo`)}
-      ${statCard("Pedidos en demo", String(model.orders.length), "bi-receipt", "text-primary bg-danger-subtle", "Datos locales de ejemplo")}
-      ${statCard("En preparación", String(activeOrders.length).padStart(2, "0"), "bi-fire", "text-warning bg-warning-subtle", "Pedidos por atender ahora")}
-      ${statCard("Insumos por reponer", String(model.inventory.filter((item) => item.stock <= item.minimum).length).padStart(2, "0"), "bi-exclamation-triangle", "text-danger bg-danger-subtle", "Revisa las alertas de stock")}
-    </div>
-    <div class="row g-3">
-      <div class="col-12 col-xl-8"><div class="card border-0 shadow-sm h-100">
-        <div class="card-body pb-0 d-flex justify-content-between align-items-center"><h2 class="panel-title mb-0">Pedidos recientes</h2><a href="#" class="small text-decoration-none" data-page="orders">Ver todos <i class="bi bi-arrow-right"></i></a></div>
-        <div class="table-responsive mt-3"><table class="table mb-0"><thead><tr><th>Pedido</th><th>Cliente</th><th>Producto</th><th>Hora</th><th>Estado</th><th class="text-end">Total</th></tr></thead><tbody>${orderRows(recentOrders)}</tbody></table></div>
-      </div></div>
-      <div class="col-12 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-        <div class="d-flex align-items-center justify-content-between mb-4"><h2 class="panel-title mb-0">Productos en pedidos de muestra</h2><span class="text-secondary small">Demo</span></div>
-        ${topProducts.map(([name, count]) => `<div class="d-flex align-items-center gap-3 mb-4"><span class="product-thumb">${icon("bi-egg-fried")}</span><div class="flex-grow-1"><div class="d-flex justify-content-between small fw-semibold mb-2"><span>${safe(name)}</span><span>${count}</span></div><div class="progress" style="height:5px"><div class="progress-bar bg-warning" style="width:${Math.round(count / maxProductCount * 100)}%"></div></div></div></div>`).join("")}
-        <div class="alert alert-warning border-0 small mb-0">El panel no guarda información al recargar la página.</div>
-      </div></div></div>
-    </div>`;
+  const sales = model.sales.filter(sale => sale.date === localDateISO());
+  const critical = model.inventory.filter(i => i.stock <= i.minimum);
+  const incidents = [...model.stockIncidents.map(i => ({...i, area: "Cocina"})),
+    ...model.deliveryIncidents.map(i => ({...i, area: "Delivery"}))].sort((a,b) => b.createdAt - a.createdAt);
+  const figures = [
+    ["Caja de hoy", money(sales.reduce((total,sale) => total + sale.total, 0)), "sales", "bi-wallet2"],
+    ["Pedidos activos", model.orders.filter(o => queueGroups.Todos.includes(o.status)).length, "orders", "bi-receipt"],
+    ["Insumos por reponer", critical.length, "inventory", "bi-box-seam"]
+  ];
+  return `<header class="shift-banner"><div><p>Burger’s G&amp;M · Cajamarca</p><h1>Operación del turno</h1>
+    <button class="btn shift-new" data-page="orders">${icon("bi-plus-lg")} Nuevo pedido</button></div></header>
+    <div class="shift-figures">${figures.map(([label,value,page,glyph]) => `<button data-page="${page}">
+      <span>${icon(glyph)} ${label}</span><strong>${value}</strong></button>`).join("")}</div>
+    <div class="shift-work"><section class="work-panel"><h2>Seguimiento de pedidos</h2>
+      <div class="queue-filters" role="group" aria-label="Filtrar pedidos por etapa">${Object.keys(queueGroups).map(k =>
+        `<button data-queue="${k}" aria-pressed="${queueFilter === k}">${k}</button>`).join("")}</div>
+      <div id="shiftQueue">${queueContent()}</div></section>
+      <div class="shift-side"><section class="work-panel"><h2>Reposición de insumos</h2>
+        ${critical.map(i => `<div class="stock-line"><b>${safe(i.name)}</b><span>${i.stock} / mín. ${i.minimum} ${safe(i.unit)}</span></div>`).join("") || "<p>Todos los insumos están sobre el mínimo.</p>"}
+        <button class="text-action" data-page="inventory">Ir a abastecimiento ${icon("bi-arrow-right")}</button></section>
+        <section class="work-panel"><h2>Incidencias del equipo</h2>
+        ${incidents.map(i => `<div class="shift-incident"><b>${safe(i.area)} · ${safe(i.orderId)}</b><p>${safe([i.ingredient, i.level, i.detail].filter(Boolean).join(" · "))}</p></div>`).join("") || "<p>Cocina y delivery aún no han reportado incidencias.</p>"}</section></div></div>
+      <p class="shift-demo">Turno de demostración. Los cambios se conservan hasta recargar esta pestaña.</p>`;
 }
 
 function staffDashboardView() {
@@ -267,10 +280,10 @@ function renderMenuProducts() {
   }
   grid.innerHTML = products.map((product) => `<div class="col"><article class="card menu-product-card h-100 border">
     <div class="card-body d-flex flex-column">
-      <div class="d-flex justify-content-between align-items-start gap-2"><span class="product-thumb">${icon(product.icon)}</span><span class="badge ${product.available ? "bg-success" : "bg-danger"}">${product.available ? "Disponible" : "Agotado"}</span></div>
+      <div class="d-flex justify-content-between align-items-start gap-2"><span class="product-thumb"><img src="../${safe(product.image)}" alt="" loading="lazy" width="44" height="44"></span><span class="badge ${product.available ? "bg-success" : "bg-danger"}">${product.available ? "Disponible" : "Agotado"}</span></div>
       <div class="mt-3"><h3 class="h6 fw-bold mb-1">${safe(product.name)}</h3><div class="small text-secondary">${safe(product.category)}</div></div>
       <div class="d-flex align-items-center justify-content-between gap-2 mt-auto pt-3"><span class="fw-bold">${money(product.price)}</span>
-        <button type="button" class="btn btn-danger btn-sm" data-add-product="${safe(product.id)}" ${product.available ? "" : "disabled"}><i class="bi bi-plus-lg me-1"></i>Agregar</button>
+        <button type="button" class="btn btn-danger btn-sm" data-add-product="${safe(product.id)}" ${product.available && product.price != null ? "" : "disabled"}><i class="bi bi-plus-lg me-1"></i>Agregar</button>
       </div>
     </div>
   </article></div>`).join("");
@@ -333,6 +346,7 @@ function renderActiveOrders() {
       <td class="fw-semibold">${safe(order.id)}</td><td>${safe(order.customer || "Cliente mostrador")}</td><td>${safe(order.channel)}</td>
       <td class="small">${details}</td><td>${statusPill(order.status)}</td><td class="fw-semibold text-nowrap">${money(order.total)}</td>
       <td class="text-end text-nowrap">
+        ${collectionButton(order)}
         <button type="button" class="btn btn-outline-secondary btn-sm" data-edit-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Modificar pedido" : "No se puede modificar una hamburguesa o un pedido en preparación"}">${icon("bi-pencil")}</button>
         <button type="button" class="btn btn-outline-danger btn-sm ms-1" data-cancel-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Cancelar pedido" : "No se puede cancelar una hamburguesa o un pedido en preparación"}">${icon("bi-x-lg")}</button>
       </td>
@@ -415,7 +429,7 @@ function kitchenOrderCard(order) {
           <div><h2 class="h5 fw-bold mb-2">#${safe(order.id)}</h2><span class="badge ${channelClass}">${safe(kitchenChannelLabel(order.channel))}</span></div>
           <span class="badge kitchen-wait ${waitClass}" data-order-wait="${safe(order.id)}">${wait} min esperando</span>
         </div>
-        <div class="d-flex justify-content-between align-items-center mt-3 small text-secondary"><span>${safe(order.customer || "Cliente mostrador")}</span><span>${safe(order.time)}</span></div>
+        <div class="d-flex justify-content-between align-items-center mt-3 small text-secondary"><span>Hora del pedido</span><span>${safe(order.time)}</span></div>
       </div>
       <div class="card-body pt-3">
         <div class="d-flex justify-content-between align-items-center mb-2"><h3 class="small text-uppercase fw-bold text-secondary mb-0">Comanda</h3>${statusPill(order.status)}</div>
@@ -471,13 +485,23 @@ function ordersView() {
   return ["admin", "waiter"].includes(model.currentRole) ? orderEntryView() : staffOrdersView();
 }
 
-function productsView() {
-  return `${pageHeader(pageDetails.products.title, pageDetails.products.subtitle, '<button class="btn btn-primary" data-demo-action="producto"><i class="bi bi-plus-lg me-1"></i>Nuevo producto</button>')}
-    <div class="row g-3">${model.products.map((product) => `<div class="col-12 col-md-6 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-      <div class="d-flex align-items-start justify-content-between"><span class="product-thumb">${icon(product.icon)}</span><span class="badge text-bg-success-subtle text-success rounded-pill">Disponible</span></div>
+let productSearch = "";
+
+function productCards() {
+  const matches = model.products.filter(p => p.name.toLocaleLowerCase().includes(productSearch.trim().toLocaleLowerCase()));
+  if (!matches.length) return "<p>No hay productos con ese nombre.</p>";
+  return matches.map((product) => `<div class="col-12 col-md-6 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="d-flex align-items-start justify-content-between"><span class="product-thumb"><img src="../${safe(product.image)}" alt="" loading="lazy" width="44" height="44"></span><span class="badge rounded-pill ${product.available ? "text-bg-success" : "text-bg-secondary"}">${product.available ? "Disponible" : "Agotado"}</span></div>
       <h2 class="h6 fw-bold mt-3 mb-1">${safe(product.name)}</h2><div class="text-secondary small">${safe(product.category)} · ${safe(product.id)}</div>
-      <div class="d-flex justify-content-between align-items-center mt-3"><span class="fw-bold">${money(product.price)}</span><button class="btn btn-sm btn-outline-primary" data-demo-action="edición de producto"><i class="bi bi-pencil me-1"></i>Editar</button></div>
-    </div></div></div>`).join("")}</div>`;
+      <div class="d-flex justify-content-between align-items-center mt-3"><span class="fw-bold">${money(product.price)}</span><button class="btn btn-sm btn-outline-primary" data-availability="${safe(product.id)}">${product.available ? "Marcar agotado" : "Habilitar"}</button></div>
+    </div></div></div>`).join("");
+}
+
+function productsView() {
+  return `${pageHeader("Carta del local", "Consulta los precios de la carta y ajusta la disponibilidad del turno.")}
+  <label for="productLookup" class="form-label">Buscar producto</label>
+  <input id="productLookup" type="search" class="form-control mb-3" value="${safe(productSearch)}" placeholder="Nombre del producto">
+  <div id="productMatches" class="row g-3">${productCards()}</div>`;
 }
 
 function inventoryView() {
@@ -489,7 +513,15 @@ function salesView() {
 }
 
 function reportsView() {
-  return inventoryReportsView("sales");
+  const quantities = new Map();
+  for (const order of model.orders.filter(o => o.status !== "Cancelado")) {
+    for (const line of order.items || []) {
+      quantities.set(line.name, (quantities.get(line.name) || 0) + line.quantity);
+    }
+  }
+  const top = [...quantities].sort((a,b) => b[1] - a[1]).slice(0,3);
+  return inventoryReportsView("sales") + `<section class="work-panel mt-3"><h2>Productos más pedidos del turno</h2>
+    ${top.map(([name, quantity]) => `<div class="stock-line"><b>${safe(name)}</b><span>${quantity} unidades</span></div>`).join("") || "<p>Aún no hay productos registrados.</p>"}</section>`;
 }
 
 function inventoryReportsView(activeTab) {
@@ -531,7 +563,7 @@ function inventoryPanel() {
       <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Orden</th><th>Insumos solicitados</th><th>Estado</th></tr></thead><tbody>${model.purchaseOrders.length ? model.purchaseOrders.map((order) => `<tr><td class="fw-semibold">${safe(order.id)}</td><td>${order.items.map(safe).join(", ")}</td><td><span class="status-pill ${order.status === "Pendiente" ? "status-pending" : "status-ready"}">${safe(order.status)}</span></td></tr>`).join("") : '<tr><td colspan="3"><div class="empty-state">No hay órdenes de abastecimiento.</div></td></tr>'}</tbody></table></div>
     </div>
     <div class="card border-0 shadow-sm mt-3"><div class="card-body pb-2"><h2 class="panel-title mb-0">Recepciones recientes y control de calidad</h2></div>
-      <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Fecha</th><th>Insumo</th><th>Cantidad</th><th>Proveedor</th><th>Control de calidad</th></tr></thead><tbody>${model.receipts.length ? model.receipts.slice().reverse().map((receipt) => `<tr><td>${safe(receipt.date)}</td><td class="fw-semibold">${safe(receipt.ingredient)}</td><td>${receipt.quantity} ${safe(receipt.unit)}</td><td>${safe(receipt.supplier || "No indicado")}</td><td><span class="badge ${receipt.quality === "Conforme" ? "bg-success" : "bg-danger"}">${safe(receipt.quality)}</span></td></tr>`).join("") : '<tr><td colspan="5"><div class="empty-state">Aún no hay recepciones registradas.</div></td></tr>'}</tbody></table></div>
+      <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Fecha</th><th>Insumo</th><th>Cantidad</th><th>Proveedor</th><th>Control de calidad</th></tr></thead><tbody>${model.receipts.length ? model.receipts.slice().reverse().map((receipt) => `<tr><td>${safe(receipt.date)}</td><td class="fw-semibold">${safe(receipt.ingredient)}<small class="d-block text-secondary">${safe(receipt.orderId || "Compra directa")}</small></td><td>${receipt.quantity} ${safe(receipt.unit)}</td><td>${safe(receipt.supplier || "No indicado")}</td><td><span class="badge ${receipt.quality === "Conforme" ? "bg-success" : "bg-danger"}">${safe(receipt.quality)}</span></td></tr>`).join("") : '<tr><td colspan="5"><div class="empty-state">Aún no hay recepciones registradas.</div></td></tr>'}</tbody></table></div>
     </div>`;
 }
 
@@ -567,12 +599,12 @@ function salesPanel() {
 function salesReportResults() {
   const sales = filteredSales();
   const total = sales.reduce((sum, sale) => sum + Number(sale.total), 0);
-  const byMethod = ["Efectivo", "Tarjeta", "Yape/Plin"].map((method) => ({
+  const byMethod = [...new Set([...paymentMethods, ...sales.map(sale => sale.method)])].map((method) => ({
     method,
     total: sales.filter((sale) => sale.method === method).reduce((sum, sale) => sum + Number(sale.total), 0)
   }));
   const rows = sales.length ? sales.map((sale) => `<tr>
-    <td>${safe(sale.date)}</td><td class="fw-semibold">${safe(sale.receipt)}</td><td>${safe(sale.customer)}</td><td>${safe(sale.channel)}</td><td>${safe(sale.method)}</td><td class="text-end fw-semibold">${money(sale.total)}</td>
+    <td>${safe(sale.date)}</td><td class="fw-semibold">${safe(sale.receipt)}${sale.orderId ? `<small class="d-block text-secondary">${safe(sale.orderId)}</small>` : ""}</td><td>${safe(sale.customer)}</td><td>${safe(sale.channel)}</td><td>${safe(sale.method)}</td><td class="text-end fw-semibold">${money(sale.total)}</td>
   </tr>`).join("") : '<tr><td colspan="6"><div class="empty-state"><i class="bi bi-receipt"></i>No hay ventas en el periodo seleccionado.</div></td></tr>';
   return `<div class="row g-3 mb-3">
       ${statCard("Total vendido en el periodo", money(total), "bi-cash-stack", "text-success bg-success-subtle", `${sales.length} ventas registradas`)}
@@ -585,8 +617,11 @@ function salesReportResults() {
 }
 
 function usersView() {
-  return `${pageHeader(pageDetails.users.title, pageDetails.users.subtitle, '<button class="btn btn-primary" data-demo-action="usuario"><i class="bi bi-person-plus me-1"></i>Nuevo usuario</button>')}
-    <div class="card border-0 shadow-sm"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Usuario</th><th>Correo electrónico</th><th>Rol</th><th>Estado</th><th></th></tr></thead><tbody>${model.users.map((user) => `<tr><td class="fw-semibold">${safe(user.name)}</td><td>${safe(user.email)}</td><td>${safe(user.role)}</td><td><span class="status-pill status-ready">${safe(user.status)}</span></td><td class="text-end"><button class="btn btn-sm btn-light" data-demo-action="usuario"><i class="bi bi-three-dots"></i></button></td></tr>`).join("")}</tbody></table></div></div>`;
+  return `${pageHeader("Equipo del local", "Consulta los permisos de cada perfil de demostración.")}
+    <div class="work-panel">${Object.values(model.roles).map(account => `<details class="queue-order">
+    <summary><span><b>${safe(account.user)}</b><small>${safe(account.label)}</small></span><span>Permisos</span>${icon("bi-chevron-down")}</summary>
+    <div class="queue-detail">${account.pages.map(page => safe(account.navigationLabels?.[page] || model.navigation.find(item => item.id === page).label)).join(" · ")}</div>
+    </details>`).join("")}</div>`;
 }
 
 const views = { dashboard: dashboardView, orders: ordersView, products: productsView, inventory: inventoryView, sales: salesView, users: usersView, reports: reportsView };
@@ -602,7 +637,7 @@ function renderPage() {
     else if (model.currentRole === "cook") updateKitchenWaitTimers();
   }
   if (model.currentPage === "inventory") updateInventoryTable();
-  if (model.currentPage === "dashboard") {
+  if (model.currentPage === "dashboard" && !["admin","cook"].includes(model.currentRole)) {
     const heading = content.querySelector(".page-heading h1");
     const hour = new Date().getHours();
     const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
@@ -615,7 +650,7 @@ function updateOrderTable() {
   const status = document.getElementById("orderStatusFilter")?.value || "";
   const filtered = getVisibleOrders().filter((order) => (!status || order.status === status) &&
     `${order.id} ${order.customer} ${order.product}`.toLowerCase().includes(search));
-  document.getElementById("orderTableBody").innerHTML = orderRows(filtered, true);
+  document.getElementById("orderTableBody").innerHTML = orderRows(filtered);
   document.getElementById("orderCount").textContent = `${filtered.length} ${filtered.length === 1 ? "pedido" : "pedidos"}`;
 }
 
@@ -652,9 +687,10 @@ function submitSalesQuery() {
 
 function generateSupplyOrder() {
   if (!model.sessionActive || model.currentRole !== "admin") return;
-  const criticalItems = model.inventory.filter((item) => item.stock <= item.minimum).map((item) => item.name);
+  const requested = new Set(model.purchaseOrders.filter(o => o.status === "Pendiente").flatMap(o => o.items.filter(i => !o.received?.includes(i))));
+  const criticalItems = model.inventory.filter(item => item.stock <= item.minimum && !requested.has(item.name)).map(item => item.name);
   if (!criticalItems.length) {
-    showToast("No hay insumos en stock crítico que requieran abastecimiento.", "warning");
+    showToast("Todos los insumos críticos ya están cubiertos o sobre el mínimo.", "warning");
     return;
   }
   const nextNumber = Math.max(0, ...model.purchaseOrders.map((order) => Number(order.id.split("-")[1]) || 0)) + 1;
@@ -673,9 +709,17 @@ function registerPurchaseReceipt(event) {
   const ingredient = model.inventory.find((item) => item.name === ingredientName);
   if (!ingredient || !Number.isFinite(quantity) || quantity <= 0 || !quality) return;
   const accepted = quality === "Conforme";
+  const orderId = document.getElementById("receiptOrder").value;
+  const purchase = model.purchaseOrders.find(o => o.id === orderId && o.status === "Pendiente");
+  if (orderId && (!purchase || !purchase.items.includes(ingredientName) || purchase.received?.includes(ingredientName))) return;
+  if (accepted && purchase && document.getElementById("receiptComplete").checked) {
+    purchase.received = [...(purchase.received || []), ingredientName];
+    if (purchase.items.every(name => purchase.received.includes(name))) purchase.status = "Recibida";
+  }
   if (accepted) ingredient.stock = Number((ingredient.stock + quantity).toFixed(2));
   model.receipts.push({
     date: localDateISO(),
+    orderId,
     ingredient: ingredient.name,
     quantity,
     unit: ingredient.unit,
@@ -701,7 +745,7 @@ function showToast(message, type = "success") {
   toastElement.className = `toast align-items-center text-bg-${type} border-0`;
   toastElement.setAttribute("role", "status");
   toastElement.innerHTML = `<div class="d-flex"><div class="toast-body">${icon(type === "success" ? "bi-check-circle-fill" : "bi-info-circle-fill", "me-2")}${safe(message)}</div><button type="button" class="btn-close ${type === "warning" ? "" : "btn-close-white"} me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button></div>`;
-  toastRegion.appendChild(toastElement);
+  toastRegion.replaceChildren(toastElement);
   const toast = new bootstrap.Toast(toastElement, { delay: 3200 });
   toastElement.addEventListener("hidden.bs.toast", () => toastElement.remove(), { once: true });
   toast.show();
@@ -730,6 +774,11 @@ function sendComanda() {
     const product = model.products.find((entry) => entry.id === item.productId);
     return product ? { productId: product.id, name: product.name, category: product.category, price: product.price, quantity: item.quantity, note: item.note.trim() } : null;
   }).filter(Boolean);
+  if (items.some(item => !model.products.find(product => product.id === item.productId)?.available)) {
+    error.textContent = "Retira los productos agotados antes de enviar la comanda.";
+    error.classList.remove("d-none");
+    return;
+  }
   if (!items.length) return;
   const orderData = {
     customer: model.comanda.customer.trim() || "Cliente mostrador",
@@ -871,7 +920,47 @@ document.getElementById("togglePassword").addEventListener("click", (event) => {
   event.currentTarget.querySelector("i").className = `bi ${visible ? "bi-eye-slash" : "bi-eye"}`;
 });
 
+function canCollect(order) {
+  if (!model.sessionActive || !order || order.paid) return false;
+  if (model.currentRole === "delivery") return order.status === "En camino" && order.channel === "Delivery" && order.assignedDelivery === role().user;
+  return ["admin", "waiter"].includes(model.currentRole) && order.status === "Listo" && order.channel !== "Delivery";
+}
+
+function openCollection(order) {
+  if (!canCollect(order)) return;
+  const dialog = document.getElementById("paymentDialog");
+  dialog.dataset.orderId = order.id;
+  dialog.querySelector("form").reset();
+  document.getElementById("paymentSummary").textContent = order.id + " · " + order.customer + " · " + money(order.total);
+  dialog.showModal();
+}
+
+const paymentDialog = document.getElementById("paymentDialog");
+paymentDialog.querySelector(".payment-close").addEventListener("click", () => paymentDialog.close());
+paymentDialog.querySelector("form").addEventListener("submit", event => {
+  event.preventDefault();
+  const order = model.orders.find(o => o.id === paymentDialog.dataset.orderId);
+  const method = event.target.elements.method.value;
+  if (!canCollect(order) || !paymentMethods.includes(method) || model.sales.some(s => s.orderId === order.id)) return;
+  model.sales.unshift({ id: "V-" + order.id, orderId: order.id, receipt: "INT-" + order.id,
+    customer: order.customer, channel: order.channel, date: localDateISO(), method, total: order.total });
+  order.paid = true;
+  order.status = order.channel === "Delivery" ? "Entregado" : "Completado";
+  paymentDialog.close();
+  renderPage();
+  showToast("Cobro registrado para " + order.id);
+});
+
 document.addEventListener("click", (event) => {
+  const queue = event.target.closest("[data-queue]");
+  if (queue && model.currentRole === "admin") {
+    queueFilter = queue.dataset.queue;
+    document.querySelectorAll("[data-queue]").forEach(b => b.setAttribute("aria-pressed", String(b === queue)));
+    document.getElementById("shiftQueue").innerHTML = queueContent();
+    return;
+  }
+  const collect = event.target.closest("[data-collect]");
+  if (collect) { openCollection(model.orders.find(o => o.id === collect.dataset.collect)); return; }
   if (event.target.closest("#generateSupplyOrder")) {
     generateSupplyOrder();
     return;
@@ -909,9 +998,11 @@ document.addEventListener("click", (event) => {
     if (!model.sessionActive || model.currentRole !== "delivery") return;
     const order = getVisibleOrders().find((item) => item.id === deliveryNext.dataset.deliveryNext);
     if (!order || !["Listo", "En camino"].includes(order.status)) return;
-    if (order.status === "En camino" && !window.confirm("¿Confirmas que entregaste el pedido y recibiste el cobro?")) return;
-    order.status = order.status === "Listo" ? "En camino" : "Entregado";
-    if (order.status === "Entregado") order.paid = true;
+    if (order.status === "En camino") {
+      openCollection(order);
+      return;
+    }
+    order.status = "En camino";
     renderPage();
     showToast(`${order.id} actualizado: ${order.status}`);
     return;
@@ -955,7 +1046,7 @@ document.addEventListener("click", (event) => {
   const addProduct = event.target.closest("[data-add-product]");
   if (addProduct) {
     const product = model.products.find((item) => item.id === addProduct.dataset.addProduct);
-    if (!product || !product.available) return;
+    if (!product || !product.available || product.price == null) return;
     const cartItem = model.comanda.items.find((item) => item.productId === product.id);
     if (cartItem) cartItem.quantity += 1;
     else model.comanda.items.push({ productId: product.id, quantity: 1, note: "" });
@@ -1017,23 +1108,6 @@ document.addEventListener("click", (event) => {
     if (offcanvas) offcanvas.hide();
     return;
   }
-  const advanceButton = event.target.closest("[data-advance-order]");
-  if (advanceButton) {
-    if (!model.sessionActive || !["admin", "waiter"].includes(model.currentRole)) return;
-    const order = model.orders.find((item) => item.id === advanceButton.dataset.advanceOrder);
-    const nextStatus = { "Pendiente": "En preparación", "En preparación": "Listo", "Listo": "Completado" };
-    if (order && nextStatus[order.status]) {
-      order.status = nextStatus[order.status];
-      if (model.currentPage === "orders") {
-        updateOrderTable();
-        renderNavigation();
-      } else {
-        renderPage();
-      }
-      showToast(`${order.id} actualizado: ${order.status}`);
-    }
-    return;
-  }
   if (event.target.closest("#clearOrderFilters")) {
     document.getElementById("orderSearch").value = "";
     document.getElementById("orderStatusFilter").value = "";
@@ -1057,9 +1131,14 @@ document.addEventListener("click", (event) => {
     updateInventoryTable(true);
     return;
   }
-  const demoAction = event.target.closest("[data-demo-action]");
-  if (demoAction) {
-    showToast(`La gestión de ${demoAction.dataset.demoAction} estará disponible al conectar la base de datos.`, "warning");
+  const availability = event.target.closest("[data-availability]");
+  if (availability && model.currentRole === "admin") {
+    const product = model.products.find(item => item.id === availability.dataset.availability);
+    if (product) {
+      product.available = !product.available;
+      document.getElementById("productMatches").innerHTML = productCards();
+      document.querySelector(`[data-availability="${CSS.escape(product.id)}"]`)?.focus();
+    }
     return;
   }
   if (event.target.closest("#logoutButton")) {
@@ -1068,6 +1147,10 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("input", (event) => {
+  if (event.target.id === "productLookup") {
+    productSearch = event.target.value;
+    document.getElementById("productMatches").innerHTML = productCards();
+  }
   if (event.target.id === "orderSearch") updateOrderTable();
   if (event.target.id === "inventorySearch") updateInventoryTable();
   if (event.target.id === "menuSearch") {
@@ -1109,10 +1192,20 @@ document.getElementById("stockIncidentModal").addEventListener("show.bs.modal", 
     : "Incidencia general de cocina";
 });
 
+function receiptIngredients() {
+  const order = model.purchaseOrders.find(o => o.id === document.getElementById("receiptOrder").value);
+  const items = model.inventory.filter(i => !order || (order.items.includes(i.name) && !order.received?.includes(i.name)));
+  document.getElementById("purchaseIngredient").innerHTML = `<option value="">Selecciona el insumo</option>${items.map(i => `<option value="${safe(i.name)}">${safe(i.name)} (${i.stock} ${safe(i.unit)})</option>`).join("")}`;
+  document.getElementById("receiptComplete").checked = false;
+  document.getElementById("receiptCompleteLabel").hidden = !order;
+}
+
 document.getElementById("purchaseReceiptModal").addEventListener("show.bs.modal", () => {
-  const ingredientSelect = document.getElementById("purchaseIngredient");
-  ingredientSelect.innerHTML = `<option value="">Selecciona el insumo</option>${model.inventory.map((item) => `<option value="${safe(item.name)}">${safe(item.name)} (${item.stock} ${safe(item.unit)} disponibles)</option>`).join("")}`;
+  document.getElementById("receiptOrder").innerHTML = '<option value="">Compra directa</option>' +
+    model.purchaseOrders.filter(o => o.status === "Pendiente").map(o => `<option>${safe(o.id)}</option>`).join("");
+  receiptIngredients();
 });
+document.getElementById("receiptOrder").addEventListener("change", receiptIngredients);
 
 document.getElementById("purchaseReceiptForm").addEventListener("submit", registerPurchaseReceipt);
 document.getElementById("purchaseReceiptModal").addEventListener("hidden.bs.modal", () => {
@@ -1151,6 +1244,6 @@ document.getElementById("stockIncidentModal").addEventListener("hidden.bs.modal"
 updateClock();
 window.setInterval(updateClock, 1000);
 window.setInterval(() => {
-  if (model.sessionActive && model.currentRole === "cook" && model.currentPage === "orders") updateKitchenWaitTimers();
+  if (model.sessionActive && model.currentRole === "cook" && ["dashboard", "orders"].includes(model.currentPage)) updateKitchenWaitTimers();
 }, 30000);
 document.body.classList.add("login-mode");

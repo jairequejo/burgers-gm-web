@@ -39,3 +39,9 @@ La portada permite comparar y agregar tres hamburguesas destacadas. La galería 
 El [portal del equipo](https://jairequejo.github.io/burgers-gm-web/equipo/) tiene acceso por enlace directo. La ruta anterior `panel.html` redirige a `equipo/`. El portal conserva y mejora el demo de roles **Administrador**, **Mesero**, **Cocinero** y **Delivery**. El rol Delivery ve las entregas asignadas que están listas, puede marcar **En camino**, confirmar **Entregado y cobrado** y reportar una incidencia. El acceso con `demo123` es **solo una simulación en el navegador**: no hay autenticación real, servidor, base de datos ni sincronización con el carrito o WhatsApp. Los cambios del panel se pierden al recargar.
 
 Este repositorio no incluye los documentos académicos del equipo ni la configuración local `.vscode/launch.json` del ZIP original, que contenía una ruta de otra computadora.
+
+## Turno de administración y Supabase
+
+El panel organiza pedidos por etapa, muestra incidencias de cocina y reparto, usa los productos de la carta pública y relaciona cada nuevo cobro con su pedido. El módulo de compras permite recibir insumos contra una orden o registrar una compra directa.
+
+Consulta la [guía para crear Supabase](supabase/README.md) para instalar el esquema, cargar la carta, asignar roles y probar las operaciones. El portal de GitHub Pages usa datos de demostración en la pestaña hasta integrar Supabase Auth y las operaciones de la base.
