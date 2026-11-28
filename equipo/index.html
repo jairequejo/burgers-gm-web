@@ -85,72 +85,34 @@
   </section>
 
   <div id="appShell" class="app-shell d-none">
-  <nav class="navbar navbar-expand bg-white border-bottom fixed-top app-navbar">
-    <div class="container-fluid px-3 px-lg-4">
-      <button class="btn btn-light d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar" aria-label="Abrir menú">
-        <i class="bi bi-list fs-4"></i>
-      </button>
-      <a class="navbar-brand fw-bold d-flex align-items-center gap-2 me-auto" href="#" data-page="dashboard">
-        <img class="brand-logo" src="../assets/images/logo-burgers-gm.png" alt="" width="35" height="35">
-        <span>BURGER'S <span class="brand-amp">G&amp;M</span></span>
-      </a>
-      <div class="d-flex align-items-center gap-2 gap-md-3">
-        <div class="text-secondary small d-none d-md-flex align-items-center gap-2">
-          <i class="bi bi-clock"></i><span id="liveClock">--:--:--</span>
-        </div>
-        <div class="vr d-none d-md-block"></div>
-        <div class="dropdown">
-          <button class="btn btn-white d-flex align-items-center gap-2 px-1 px-sm-2" data-bs-toggle="dropdown" aria-expanded="false">
-            <span class="avatar">GM</span>
-            <span class="text-start d-none d-sm-block">
-              <span class="d-block fw-semibold small text-dark" id="activeUser">Gabriela Mendoza</span>
-              <span class="badge rounded-pill role-badge" id="activeRole">Administrador</span>
-            </span>
-            <i class="bi bi-chevron-down small text-secondary"></i>
-          </button>
-          <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
-            <li><div class="dropdown-item-text small text-secondary">Sesión iniciada</div></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><button class="dropdown-item text-danger" id="logoutButton"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button></li>
-          </ul>
-        </div>
+  <header class="navbar fixed-top app-navbar">
+    <div class="workspace-path">
+      <button class="shell-button d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar" aria-label="Abrir navegación"><i class="bi bi-list"></i></button>
+      <button class="shell-button d-none d-lg-inline-grid" id="railToggle" type="button" aria-controls="desktopSidebar" aria-label="Contraer menú lateral" aria-expanded="true"><i class="bi bi-layout-sidebar-inset"></i></button>
+      <span class="workspace-section" id="workspaceArea"></span><i class="bi bi-chevron-right path-divider" aria-hidden="true"></i><strong id="workspacePage"></strong>
+    </div>
+    <div class="profile-tools"><span class="workspace-clock"><i class="bi bi-clock" aria-hidden="true"></i><time id="liveClock"></time></span>
+      <div class="dropdown"><button class="account-toggle" data-bs-toggle="dropdown" aria-label="Opciones de cuenta" aria-expanded="false">
+        <span class="avatar"></span><span class="account-info"><strong id="activeUser"></strong><small id="activeRole"></small></span><i class="bi bi-chevron-down"></i></button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm"><li><button class="dropdown-item" id="logoutButton"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button></li></ul>
       </div>
     </div>
-  </nav>
-
-  <aside class="sidebar d-none d-lg-flex flex-column">
-    <div class="sidebar-label">MENÚ PRINCIPAL</div>
-    <nav id="desktopNavigation" class="nav flex-column gap-1" aria-label="Menú principal"></nav>
-    <div class="sidebar-bottom mt-auto">
-      <div class="location-card">
-        <div class="d-flex align-items-center gap-2 mb-1"><i class="bi bi-geo-alt-fill"></i><span class="fw-semibold small">Cajamarca, Perú</span></div>
-        <span class="text-secondary small">Sucursal principal</span>
-      </div>
-      <div class="small text-secondary mt-3">BURGER'S G&amp;M <span class="float-end">v1.0</span></div>
-    </div>
+  </header>
+  <aside class="sidebar rail d-none d-lg-flex" id="desktopSidebar">
+    <a class="rail-brand" href="#" data-page="dashboard" aria-label="Burger’s G&M · Inicio"><img src="../assets/images/logo-burgers-gm.png" width="48" height="48" alt=""><span><strong>Burger’s G&amp;M</strong><small>Portal del equipo</small></span></a>
+    <nav id="desktopNavigation" class="rail-nav" aria-label="Navegación principal"></nav>
+    <div class="rail-location" title="Local de Cajamarca"><i class="bi bi-shop-window" aria-hidden="true"></i><span><small>Sucursal</small><b>Cajamarca, Perú</b></span></div>
   </aside>
-
-  <div class="offcanvas offcanvas-start mobile-sidebar" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
-    <div class="offcanvas-header border-bottom">
-      <h5 class="offcanvas-title fw-bold" id="mobileSidebarLabel"><img class="brand-logo me-2" src="../assets/images/logo-burgers-gm.png" alt="" width="35" height="35">BURGER'S G&amp;M</h5>
-      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
-    </div>
-    <div class="offcanvas-body d-flex flex-column">
-      <div class="sidebar-label">MENÚ PRINCIPAL</div>
-      <nav id="mobileNavigation" class="nav flex-column gap-1" aria-label="Menú móvil"></nav>
-      <div class="sidebar-bottom mt-auto">
-        <div class="location-card">
-          <div class="d-flex align-items-center gap-2 mb-1"><i class="bi bi-geo-alt-fill"></i><span class="fw-semibold small">Cajamarca, Perú</span></div>
-          <span class="text-secondary small">Sucursal principal</span>
-        </div>
-      </div>
-    </div>
-  </div>
+  <aside class="offcanvas offcanvas-start rail mobile-sidebar" tabindex="-1" id="mobileSidebar" aria-label="Navegación del equipo">
+    <div class="rail-mobile-head"><a class="rail-brand" href="#" data-page="dashboard" aria-label="Burger’s G&M · Inicio"><img src="../assets/images/logo-burgers-gm.png" width="48" height="48" alt=""><span><strong>Burger’s G&amp;M</strong><small>Portal del equipo</small></span></a><button class="shell-button" data-bs-dismiss="offcanvas" aria-label="Cerrar menú"><i class="bi bi-x-lg"></i></button></div>
+    <nav id="mobileNavigation" class="rail-nav" aria-label="Navegación móvil"></nav>
+    <div class="rail-location" title="Local de Cajamarca"><i class="bi bi-shop-window" aria-hidden="true"></i><span><small>Sucursal</small><b>Cajamarca, Perú</b></span></div>
+  </aside>
 
   <main class="main-content">
     <div id="toastRegion" class="toast-container position-fixed top-0 end-0 p-3"></div>
-    <div id="appContent"></div>
-    <footer class="app-footer text-secondary small mt-5">© 2026 BURGER'S G&amp;M · Sistema de gestión · Cajamarca, Perú</footer>
+    <div id="appContent" tabindex="-1"></div>
+    <footer class="app-footer text-secondary small mt-5">Portal de demostración · Los cambios se conservan hasta recargar esta pestaña.</footer>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>

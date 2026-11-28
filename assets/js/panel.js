@@ -84,7 +84,6 @@ const model = {
 
 
 const pageDetails = {
-  dashboard: { title: "¡Buenos días, Gabriela! 👋", subtitle: "Aquí tienes el resumen de tu negocio para hoy." },
   orders: { title: "Gestión de pedidos", subtitle: "Registra y da seguimiento a los pedidos de tu sucursal." },
   products: { title: "Productos", subtitle: "Administra el menú y los productos disponibles." },
   inventory: { title: "Inventario", subtitle: "Controla tus insumos y revisa alertas de stock." },
@@ -98,20 +97,65 @@ const icon = (name, extra = "") => `<i class="bi ${name}${extra ? ` ${extra}` : 
 const safe = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 const role = () => model.roles[model.currentRole];
 
+const stations = {
+  admin: { area: "Administración", title: "Resumen del turno", action: "Nuevo pedido", glyph: "bi-plus-lg" },
+  waiter: { area: "Salón", title: "Servicio de salón", action: "Tomar pedido", glyph: "bi-receipt" },
+  cook: { area: "Cocina", title: "Turno de cocina", action: "Abrir monitor", glyph: "bi-fire" },
+  delivery: { area: "Reparto", title: "Turno de reparto", action: "Ver mis entregas", glyph: "bi-geo-alt" }
+};
+const railGroups = [
+  ["Turno", ["dashboard", "orders"]],
+  ["Gestión del local", ["products", "inventory", "users"]],
+  ["Resultados", ["sales", "reports"]]
+];
+
+const railToggle = document.getElementById("railToggle");
+function setRailCompact(compact) {
+  document.getElementById("appShell").classList.toggle("compact-rail", compact);
+  railToggle.setAttribute("aria-expanded", String(!compact));
+  railToggle.title = compact ? "Ampliar menú lateral" : "Contraer menú lateral";
+  railToggle.setAttribute("aria-label", railToggle.title);
+}
+let compactPreference = false;
+try { compactPreference = localStorage.getItem("gm.compactRail") === "true"; } catch {}
+setRailCompact(compactPreference);
+railToggle.addEventListener("click", () => {
+  const compact = railToggle.getAttribute("aria-expanded") === "true";
+  setRailCompact(compact);
+  try { localStorage.setItem("gm.compactRail", String(compact)); } catch {}
+});
+
 function renderNavigation() {
-  const allowed = model.navigation.filter((item) => role().pages.includes(item.id));
-  const activeOrders = getVisibleOrders().filter((order) => ["Pendiente", "En preparación", "Listo", "En camino"].includes(order.status)).length;
-  ["desktopNavigation", "mobileNavigation"].forEach((targetId) => {
-    const target = document.getElementById(targetId);
-    target.innerHTML = allowed.map((item) => `
-      <a class="nav-link ${model.currentPage === item.id ? "active" : ""}" href="#" data-page="${item.id}">
-        ${icon(item.icon)}<span>${role().navigationLabels?.[item.id] || item.label}</span>
-        ${item.id === "orders" ? `<span class="badge rounded-pill text-bg-danger ms-auto">${activeOrders}</span>` : ""}
-      </a>`).join("");
-  });
+  const area = stations[model.currentRole].area;
+  const labels = { dashboard: "Inicio", products: "Carta", users: "Equipo", ...role().navigationLabels };
+  const allowed = model.navigation.filter(item => role().pages.includes(item.id));
+  const activeOrders = getVisibleOrders().filter(order => queueGroups.Todos.includes(order.status) &&
+    (model.currentRole !== "cook" || order.status !== "En camino")).length;
+  const groups = railGroups.map(([group, ids]) => {
+    const items = ids.map(id => allowed.find(item => item.id === id)).filter(Boolean);
+    if (!items.length) return "";
+    return `<div class="rail-group"><h2>${group}</h2>${items.map(item => {
+      const label = labels[item.id] || item.label;
+      const current = model.currentPage === item.id;
+      return `<a class="rail-link" href="#" data-page="${item.id}" title="${label}" aria-label="${label}" ${current ? 'aria-current="page"' : ""}>
+        ${icon(item.icon)}<span>${label}</span>${item.id === "orders" ? `<small>${activeOrders}</small>` : ""}</a>`;
+    }).join("")}</div>`;
+  }).join("");
+  for (const id of ["desktopNavigation", "mobileNavigation"]) document.getElementById(id).innerHTML = groups;
+  document.getElementById("workspaceArea").textContent = area;
+  document.getElementById("workspacePage").textContent = labels[model.currentPage] || allowed.find(item => item.id === model.currentPage).label;
   document.getElementById("activeUser").textContent = role().user;
   document.querySelector(".avatar").textContent = role().initials;
   document.getElementById("activeRole").textContent = role().label;
+}
+
+function stationHeader() {
+  const station = stations[model.currentRole];
+  const date = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  return `<header class="station-head station-${model.currentRole}"><div class="station-copy">
+    <p>${icon("bi-calendar3")} ${safe(date.charAt(0).toUpperCase() + date.slice(1))}</p><h1>${station.title}</h1>
+    <button type="button" class="station-action" data-page="orders">${icon(station.glyph)} ${station.action}</button>
+    </div><div class="station-photo" aria-hidden="true"></div></header>`;
 }
 
 function pageHeader(title, subtitle, action = "") {
@@ -171,7 +215,6 @@ function collectionButton(order) {
 }
 
 function dashboardView() {
-  if (model.currentRole === "cook") return kitchenMonitorView();
   if (model.currentRole !== "admin") return staffDashboardView();
   const sales = model.sales.filter(sale => sale.date === localDateISO());
   const critical = model.inventory.filter(i => i.stock <= i.minimum);
@@ -182,36 +225,47 @@ function dashboardView() {
     ["Pedidos activos", model.orders.filter(o => queueGroups.Todos.includes(o.status)).length, "orders", "bi-receipt"],
     ["Insumos por reponer", critical.length, "inventory", "bi-box-seam"]
   ];
-  return `<header class="shift-banner"><div><p>Burger’s G&amp;M · Cajamarca</p><h1>Operación del turno</h1>
-    <button class="btn shift-new" data-page="orders">${icon("bi-plus-lg")} Nuevo pedido</button></div></header>
-    <div class="shift-figures">${figures.map(([label,value,page,glyph]) => `<button data-page="${page}">
-      <span>${icon(glyph)} ${label}</span><strong>${value}</strong></button>`).join("")}</div>
+  const byChannel = new Map();
+  for (const sale of sales) byChannel.set(sale.channel, (byChannel.get(sale.channel) || 0) + sale.total);
+  const totalSales = sales.reduce((sum, sale) => sum + sale.total, 0);
+  return `${stationHeader()}
+    <div class="shift-figures">${figures.map(([label,value,page,glyph]) => `<button data-page="${page}" class="figure-tile">
+      <i class="figure-mark bi ${glyph}" aria-hidden="true"></i><span>${label}</span><strong>${value}</strong>${icon("bi-arrow-up-right", "figure-arrow")}</button>`).join("")}</div>
     <div class="shift-work"><section class="work-panel"><h2>Seguimiento de pedidos</h2>
       <div class="queue-filters" role="group" aria-label="Filtrar pedidos por etapa">${Object.keys(queueGroups).map(k =>
         `<button data-queue="${k}" aria-pressed="${queueFilter === k}">${k}</button>`).join("")}</div>
       <div id="shiftQueue">${queueContent()}</div></section>
-      <div class="shift-side"><section class="work-panel"><h2>Reposición de insumos</h2>
+      <div class="shift-side"><section class="work-panel"><h2>Caja por canal</h2>
+        ${Array.from(byChannel, ([channel, value]) => `<div class="channel-row"><span>${safe(channel)}</span><b>${money(value)}</b>
+        <meter min="0" max="${totalSales || 1}" value="${value}" aria-label="${safe(channel)}"></meter></div>`).join("") || "<p>Aún no se registraron ventas hoy.</p>"}</section>
+        <section class="work-panel"><h2>Reposición de insumos</h2>
         ${critical.map(i => `<div class="stock-line"><b>${safe(i.name)}</b><span>${i.stock} / mín. ${i.minimum} ${safe(i.unit)}</span></div>`).join("") || "<p>Todos los insumos están sobre el mínimo.</p>"}
         <button class="text-action" data-page="inventory">Ir a abastecimiento ${icon("bi-arrow-right")}</button></section>
         <section class="work-panel"><h2>Incidencias del equipo</h2>
-        ${incidents.map(i => `<div class="shift-incident"><b>${safe(i.area)} · ${safe(i.orderId)}</b><p>${safe([i.ingredient, i.level, i.detail].filter(Boolean).join(" · "))}</p></div>`).join("") || "<p>Cocina y delivery aún no han reportado incidencias.</p>"}</section></div></div>
-      <p class="shift-demo">Turno de demostración. Los cambios se conservan hasta recargar esta pestaña.</p>`;
+        ${incidents.map(i => `<div class="shift-incident"><b>${safe(i.area)} · ${safe(i.orderId)}</b><p>${safe([i.ingredient, i.level, i.detail].filter(Boolean).join(" · "))}</p></div>`).join("") || "<p>Cocina y delivery aún no han reportado incidencias.</p>"}</section></div></div>`;
 }
 
+const shiftStages = {
+  waiter: [["Pendiente", "Por atender"], ["En preparación", "En cocina"], ["Listo", "Por despachar"]],
+  cook: [["Pendiente", "Por preparar"], ["En preparación", "En preparación"], ["Listo", "Listos"]],
+  delivery: [["Listo", "Por recoger"], ["En camino", "En camino"], ["Entregado", "Entregados"]]
+};
+let stageFilter = "";
 function staffDashboardView() {
-  const activeOrders = getVisibleOrders().filter((order) => ["Pendiente", "En preparación", "Listo", "En camino"].includes(order.status));
-  const activeLabel = model.currentRole === "delivery" ? "Entregas pendientes" : model.currentRole === "cook" ? "Pedidos por preparar" : "Pedidos por atender";
-  const recentOrders = getVisibleOrders().slice(0, 4);
-  const createAction = role().canCreateOrders
-    ? '<a href="#" class="btn btn-primary" data-page="orders"><i class="bi bi-plus-lg me-1"></i>Nuevo pedido</a>'
-    : "";
-  return `${pageHeader(pageDetails.dashboard.title, `Bienvenido/a, ${role().user}. Aquí tienes tus tareas de hoy.`, createAction)}
-    <div class="row g-3 mb-4">
-      ${statCard(activeLabel, String(activeOrders.length).padStart(2, "0"), model.currentRole === "delivery" ? "bi-bicycle" : "bi-receipt", "text-primary bg-danger-subtle", "Pedidos activos en tu módulo")}
-      ${statCard(model.currentRole === "delivery" ? "Entregados" : "Completados", String(getVisibleOrders().filter((order) => ["Completado", "Entregado"].includes(order.status)).length).padStart(2, "0"), "bi-check2-circle", "text-success bg-success-subtle", "Pedidos finalizados en la demo")}
-    </div>
-    <div class="card border-0 shadow-sm"><div class="card-body pb-0 d-flex justify-content-between align-items-center"><h2 class="panel-title mb-0">${role().navigationLabels?.orders || "Pedidos recientes"}</h2><a href="#" class="small text-decoration-none" data-page="orders">Ver todos <i class="bi bi-arrow-right"></i></a></div>
-    <div class="table-responsive mt-3"><table class="table mb-0"><thead><tr><th>Pedido</th><th>Cliente</th><th>Producto</th><th>Hora</th><th>Estado</th><th class="text-end">Total</th></tr></thead><tbody>${orderRows(recentOrders)}</tbody></table></div></div>`;
+  const stages = shiftStages[model.currentRole];
+  const visible = getVisibleOrders();
+  const orders = visible.filter(order => stageFilter ? order.status === stageFilter : stages.some(([status]) => status === order.status));
+  orders.sort((a, b) => Number(a.status === "Entregado") - Number(b.status === "Entregado") ||
+    Number(a.createdAt || 0) - Number(b.createdAt || 0));
+  return `${stationHeader()}<section class="station-agenda work-panel"><div class="agenda-title">
+    <h2>${model.currentRole === "delivery" ? "Entregas asignadas" : "Comandas del turno"}</h2>
+    <button class="agenda-all" data-stage="" aria-pressed="${!stageFilter}">Ver todas</button></div>
+    <div class="stage-picks">${stages.map(([status,label]) => `<button data-stage="${status}" aria-pressed="${stageFilter === status}">
+      <span>${label}</span><strong>${visible.filter(order => order.status === status).length}</strong></button>`).join("")}</div>
+    <div class="station-list">${orders.map(order => `<details class="queue-order"><summary><span><b>${safe(order.id)}</b>
+      <small>${safe(model.currentRole === "delivery" ? order.address || order.customer : order.channel)} · ${safe(order.time)}</small></span>
+      ${statusPill(order.status)}${icon("bi-chevron-down")}</summary><div class="queue-detail"><p>${safe(order.product)} · ${safe(order.customer)}</p>
+      ${collectionButton(order)}</div></details>`).join("") || "<p class='queue-empty'>No hay pedidos en esta etapa del turno.</p>"}</div></section>`;
 }
 
 function orderEntryView() {
@@ -222,15 +276,20 @@ function orderEntryView() {
     return `<option value="${mesa}" ${model.comanda.channel === mesa ? "selected" : ""}>${mesa}</option>`;
   }).join("");
   return `${pageHeader("Carta y registro de pedidos", "Arma la comanda, agrega indicaciones y envíala a cocina.")}
+    <nav class="pos-shortcuts d-lg-none" aria-label="Secciones del pedido">
+      <button data-pos-section="posMenu"><i class="bi bi-grid"></i> Carta</button>
+      <button data-pos-section="posDraft"><i class="bi bi-basket"></i> Comanda <b id="draftQuantity"></b></button>
+      <button data-pos-section="posOrders"><i class="bi bi-receipt"></i> Activos</button>
+    </nav>
     <div class="row g-4 align-items-start">
-      <div class="col-lg-7">
+      <div class="col-lg-7 pos-section" id="posMenu" tabindex="-1">
         <div class="card border-0 shadow-sm"><div class="card-body">
           <div class="input-group mb-3"><span class="input-group-text bg-white border-end-0">${icon("bi-search")}</span><input id="menuSearch" class="form-control border-start-0" value="${safe(model.comanda.search)}" placeholder="Buscar en la carta..." aria-label="Buscar productos"></div>
           <nav class="nav nav-pills menu-categories mb-3" id="menuCategories" aria-label="Categorías de la carta">${categories}</nav>
           <div class="row row-cols-1 row-cols-md-2 g-3" id="menuProductGrid"></div>
         </div></div>
       </div>
-      <div class="col-lg-5">
+      <div class="col-lg-5 pos-section" id="posDraft" tabindex="-1">
         <div class="card border-0 shadow-sm comanda-card">
           <div class="card-body">
             <div class="d-flex align-items-center justify-content-between mb-3">
@@ -262,7 +321,7 @@ function orderEntryView() {
         </div>
       </div>
     </div>
-    <div class="card border-0 shadow-sm mt-4">
+    <div class="card border-0 shadow-sm mt-4 pos-section" id="posOrders" tabindex="-1">
       <div class="card-body pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="panel-title mb-1">Pedidos activos</h2><p class="text-secondary small mb-0">Hamburguesas y pedidos en preparación no se pueden modificar ni cancelar.</p></div><span class="badge rounded-pill text-bg-light" id="activeOrderCount">0 activos</span></div>
       <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Pedido</th><th>Cliente</th><th>Canal</th><th>Detalle</th><th>Estado</th><th>Total</th><th class="text-end">Acciones</th></tr></thead><tbody id="activeOrderTableBody"></tbody></table></div>
     </div>`;
@@ -299,6 +358,7 @@ function comandaTotal() {
 function renderComanda() {
   const container = document.getElementById("comandaItems");
   const quantity = model.comanda.items.reduce((sum, item) => sum + item.quantity, 0);
+  document.getElementById("draftQuantity").textContent = quantity;
   document.getElementById("comandaItemCount").textContent = `${quantity} ${quantity === 1 ? "producto" : "productos"}`;
   document.getElementById("comandaTotal").textContent = money(comandaTotal());
   document.getElementById("sendComandaButton").disabled = model.comanda.items.length === 0;
@@ -381,9 +441,9 @@ function deliveryOrdersView() {
     const incident = model.deliveryIncidents.filter((entry) => entry.orderId === order.id).at(-1);
     return `<div class="col-12 col-xl-6"><article class="card border-0 shadow-sm h-100 delivery-card"><div class="card-body">
       <div class="d-flex justify-content-between align-items-start gap-2"><div><div class="text-secondary small">${safe(order.id)}</div><h2 class="h5 fw-bold mb-1">${safe(order.customer)}</h2></div>${statusPill(order.status)}</div>
-      <p class="mb-2"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><strong>Entrega:</strong> ${safe(order.address || "Dirección no registrada")}</p>
+      <p class="delivery-address"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> ${safe(order.address || "Dirección no registrada")}</p>
       <p class="text-secondary small mb-2"><strong>Pedido:</strong> ${safe(order.product)}</p>
-      <p class="fw-bold mb-3">Total registrado: ${money(order.total)}</p>
+      <div class="delivery-total"><span>Total del pedido</span><strong>${money(order.total)}</strong></div>
       ${incident ? `<p class="alert alert-warning small py-2">Incidencia reportada: ${safe(incident.detail)}</p>` : ""}
       <div class="d-flex flex-wrap gap-2">${nextLabel ? `<button type="button" class="btn btn-primary btn-sm" data-delivery-next="${safe(order.id)}">${nextLabel}</button>` : ""}
         ${order.status !== "Entregado" ? `<button type="button" class="btn btn-outline-secondary btn-sm" data-delivery-incident="${safe(order.id)}">Reportar incidencia</button>` : ""}</div>
@@ -395,7 +455,7 @@ function deliveryOrdersView() {
     </div></article></div>`;
   }).join("") : '<div class="col-12"><div class="empty-state bg-white rounded-3">No tienes entregas asignadas listas por ahora.</div></div>';
   return `${pageHeader("Mis entregas", "Revisa dirección y monto. Marca la salida, confirma la entrega o reporta una incidencia.")}
-    <div class="alert alert-info small">Panel de demostración: los cambios se pierden al recargar. Los pedidos enviados por WhatsApp no ingresan automáticamente aquí.</div>
+
     <div class="row g-3">${cards}</div>`;
 }
 
@@ -461,7 +521,7 @@ function kitchenMonitorView() {
     <div class="kitchen-board rounded-4 p-3 p-lg-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 text-light mb-3">
         <div><h2 class="h5 fw-bold mb-1">Comandas activas</h2><div class="small text-white-50">El tiempo cambia a alerta roja después de ${kitchenWaitLimitMinutes} minutos.</div></div>
-        <div class="d-flex gap-2"><span class="badge bg-warning text-dark">${pendingCount} pendientes</span><span class="badge bg-info text-dark">${preparingCount} en preparación</span><span class="badge bg-success">${activeOrders.filter((order) => order.status === "Listo").length} listos</span></div>
+        <div class="d-flex flex-wrap gap-2"><span class="badge bg-warning text-dark">${pendingCount} pendientes</span><span class="badge bg-info text-dark">${preparingCount} en preparación</span><span class="badge bg-success">${activeOrders.filter((order) => order.status === "Listo").length} listos</span></div>
       </div>
       <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" id="kitchenOrderGrid">
         ${activeOrders.length ? activeOrders.map(kitchenOrderCard).join("") : '<div class="col-12"><div class="kitchen-empty text-center py-5"><i class="bi bi-check2-circle fs-1"></i><div class="mt-2">No hay comandas pendientes.</div></div></div>'}
@@ -505,11 +565,11 @@ function productsView() {
 }
 
 function inventoryView() {
-  return inventoryReportsView("inventory");
+  return pageHeader("Inventario", "Revisa el stock, solicita insumos y registra las reposiciones.") + inventoryPanel();
 }
 
 function salesView() {
-  return inventoryReportsView("sales");
+  return pageHeader("Ventas y caja", "Consulta los cobros registrados por fecha y medio de pago.") + `<section id="sales-pane">${salesPanel()}</section>`;
 }
 
 function reportsView() {
@@ -520,25 +580,8 @@ function reportsView() {
     }
   }
   const top = [...quantities].sort((a,b) => b[1] - a[1]).slice(0,3);
-  return inventoryReportsView("sales") + `<section class="work-panel mt-3"><h2>Productos más pedidos del turno</h2>
+  return pageHeader("Reportes", "Consulta las ventas del periodo y los productos más pedidos del turno.") + `<section id="sales-pane">${salesPanel()}</section>` + `<section class="work-panel mt-3"><h2>Productos más pedidos del turno</h2>
     ${top.map(([name, quantity]) => `<div class="stock-line"><b>${safe(name)}</b><span>${quantity} unidades</span></div>`).join("") || "<p>Aún no hay productos registrados.</p>"}</section>`;
-}
-
-function inventoryReportsView(activeTab) {
-  const isInventory = activeTab === "inventory";
-  return `${pageHeader("Inventario y ventas", "Controla insumos, compras y cuadre de caja desde un solo lugar.")}
-    <ul class="nav nav-tabs management-tabs mb-4" role="tablist">
-      <li class="nav-item" role="presentation"><button class="nav-link ${isInventory ? "active" : ""}" id="inventory-tab" data-bs-toggle="tab" data-bs-target="#inventory-pane" type="button" role="tab" aria-controls="inventory-pane" aria-selected="${isInventory}"><i class="bi bi-box-seam me-2"></i>Inventario e insumos</button></li>
-      <li class="nav-item" role="presentation"><button class="nav-link ${!isInventory ? "active" : ""}" id="sales-tab" data-bs-toggle="tab" data-bs-target="#sales-pane" type="button" role="tab" aria-controls="sales-pane" aria-selected="${!isInventory}"><i class="bi bi-cash-coin me-2"></i>Ventas y cuadre de caja</button></li>
-    </ul>
-    <div class="tab-content">
-      <section class="tab-pane fade ${isInventory ? "show active" : ""}" id="inventory-pane" role="tabpanel" aria-labelledby="inventory-tab" tabindex="0">
-        ${inventoryPanel()}
-      </section>
-      <section class="tab-pane fade ${!isInventory ? "show active" : ""}" id="sales-pane" role="tabpanel" aria-labelledby="sales-tab" tabindex="0">
-        ${salesPanel()}
-      </section>
-    </div>`;
 }
 
 function inventoryPanel() {
@@ -637,12 +680,7 @@ function renderPage() {
     else if (model.currentRole === "cook") updateKitchenWaitTimers();
   }
   if (model.currentPage === "inventory") updateInventoryTable();
-  if (model.currentPage === "dashboard" && !["admin","cook"].includes(model.currentRole)) {
-    const heading = content.querySelector(".page-heading h1");
-    const hour = new Date().getHours();
-    const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
-    if (heading) heading.textContent = `¡${greeting}, ${role().user.split(" ")[0]}! 👋`;
-  }
+
 }
 
 function updateOrderTable() {
@@ -657,11 +695,6 @@ function updateOrderTable() {
 function updateInventoryTable(forceLowStock) {
   const tableBody = document.getElementById("inventoryTableBody");
   if (tableBody) tableBody.innerHTML = inventoryRows();
-}
-
-function refreshInventoryReports() {
-  const activeTab = document.getElementById("sales-tab")?.classList.contains("active") ? "sales" : "inventory";
-  document.getElementById("appContent").innerHTML = inventoryReportsView(activeTab);
 }
 
 function submitSalesQuery() {
@@ -695,7 +728,7 @@ function generateSupplyOrder() {
   }
   const nextNumber = Math.max(0, ...model.purchaseOrders.map((order) => Number(order.id.split("-")[1]) || 0)) + 1;
   model.purchaseOrders.push({ id: `ABS-${String(nextNumber).padStart(4, "0")}`, status: "Pendiente", items: criticalItems, date: localDateISO() });
-  refreshInventoryReports();
+  renderPage();
   showToast(`Orden ABS-${String(nextNumber).padStart(4, "0")} generada para ${criticalItems.length} insumos.`);
 }
 
@@ -727,7 +760,7 @@ function registerPurchaseReceipt(event) {
     quality
   });
   bootstrap.Modal.getInstance(document.getElementById("purchaseReceiptModal")).hide();
-  refreshInventoryReports();
+  renderPage();
   showToast(accepted
     ? `Recepción conforme registrada. Stock de ${ingredient.name} actualizado.`
     : `Recepción de ${ingredient.name} marcada como No Conforme / Devolución; el stock no se modificó.`,
@@ -853,6 +886,7 @@ function clearLoginError() {
 }
 
 function login(roleId) {
+  stageFilter = "";
   model.currentRole = roleId;
   model.currentPage = "dashboard";
   model.sessionActive = true;
@@ -952,6 +986,20 @@ paymentDialog.querySelector("form").addEventListener("submit", event => {
 });
 
 document.addEventListener("click", (event) => {
+  const sectionButton = event.target.closest("[data-pos-section]");
+  if (sectionButton) {
+    const section = document.getElementById(sectionButton.dataset.posSection);
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start", behavior: "instant" });
+    return;
+  }
+  const stageButton = event.target.closest("[data-stage]");
+  if (stageButton && model.sessionActive && model.currentPage === "dashboard" && shiftStages[model.currentRole]) {
+    stageFilter = stageButton.dataset.stage;
+    renderPage();
+    document.querySelector('[data-stage="' + stageFilter + '"]')?.focus({ preventScroll: true });
+    return;
+  }
   const queue = event.target.closest("[data-queue]");
   if (queue && model.currentRole === "admin") {
     queueFilter = queue.dataset.queue;
@@ -1105,7 +1153,12 @@ document.addEventListener("click", (event) => {
     renderPage();
     const offcanvasElement = document.getElementById("mobileSidebar");
     const offcanvas = bootstrap.Offcanvas.getInstance(offcanvasElement);
-    if (offcanvas) offcanvas.hide();
+    const focusPage = () => document.getElementById("appContent").focus({ preventScroll: true });
+    if (offcanvasElement.classList.contains("show") && offcanvas) {
+      offcanvasElement.addEventListener("hidden.bs.offcanvas", focusPage, { once: true });
+      offcanvas.hide();
+    } else focusPage();
+    window.scrollTo(0, 0);
     return;
   }
   if (event.target.closest("#clearOrderFilters")) {
