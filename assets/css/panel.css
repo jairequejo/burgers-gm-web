@@ -278,3 +278,58 @@ body {
   .login-form-panel { padding: 30px 23px 24px; }
   .role-test-button { font-size: .75rem; }
 }
+
+/* Portal de operaciones */
+@font-face { font-family: Manrope; src: url(../fonts/manrope-400-800.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: BarlowCondensed; src: url(../fonts/barlow-condensed-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+body { font-family: Manrope, system-ui, sans-serif; }
+body.bg-light { background: #f7f5ef !important; }
+.sidebar { background: #2d211c; border: 0; }
+.sidebar .sidebar-label, .sidebar .sidebar-bottom .text-secondary { color: #ceb9a9 !important; }
+.sidebar .nav-link { color: #f5e5d6; min-height: 44px; }
+.sidebar .nav-link.active, .sidebar .nav-link:hover { background: #ffdaa0; color: #38231a; }
+.sidebar .location-card { background: #44332b; color: #fff5e9; }
+.sidebar .location-card i { color: #ffcc86; }
+.login-brand-panel { background: linear-gradient(135deg,#302018 10%,#773a28); }
+.shift-banner { position: relative; isolation: isolate; overflow: hidden; padding: clamp(22px,4vw,46px); color: #fffaed; border-radius: 22px; background: #2a1913; }
+.shift-banner::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 30%; background: linear-gradient(90deg,#2a1913,transparent 55%), url(../images/web/hamburguesa-extra-grande.webp) center 53% / cover; }
+.shift-banner h1 { margin: 5px 0 17px; font: 700 clamp(2.5rem,4.8vw,4.8rem)/.98 BarlowCondensed, sans-serif; }
+.shift-banner p { margin: 0; color: #ffdcac; font-size: .88rem; font-weight: 700; }
+.shift-new { border: 0; border-radius: 32px; background: #ffcf7c; font-weight: 750; padding: 10px 17px; }
+.shift-new:hover { background: #ffe0a9; }
+.shift-figures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 16px 0 22px; }
+.shift-figures button, .work-panel { background: white; border: 1px solid #e4dacf; border-radius: 16px; padding: clamp(14px,2vw,24px); }
+.shift-figures button { text-align: left; color: #32251e; }
+.shift-figures button:hover { border-color: #b98150; background: #fffbf1; }
+.shift-figures span { display: flex; align-items: center; gap: 8px; font-size: .84rem; font-weight: 700; }
+.shift-figures i { color: #9b4126; }
+.shift-figures strong { display: block; font-size: clamp(1.35rem,2.7vw,2.25rem); }
+.shift-work { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 16px; align-items: start; }
+.shift-side { display: grid; gap: 16px; }
+.work-panel h2, #paymentTitle { font-weight: 800; font-size: 1.15rem; margin-bottom: 13px; }
+.queue-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+.queue-filters button, .text-action { min-height: 40px; border: 0; border-radius: 22px; padding: 7px 12px; font-weight: 700; font-size: .85rem; background: #f5efe7; }
+.queue-filters [aria-pressed=true] { color: #fff; background: #412d22; }
+.queue-order, .stock-line { border-top: 1px solid #ebe3db; }
+.queue-order summary { list-style: none; display: grid; grid-template-columns: minmax(0,1fr) auto 16px; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; }
+.queue-order summary::-webkit-details-marker { display: none; }
+.queue-order small { display: block; color: #63574e; }
+.queue-order[open] summary > i { transform: rotate(180deg); }
+.queue-detail { padding: 0 0 12px; }
+.queue-detail p, .shift-incident p, .work-panel > p { font-size: .89rem; margin: 0 0 8px; }
+.stock-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; padding: 10px 0; font-size: .85rem; }
+.text-action { color: #873823; margin-top: 4px; }
+.shift-demo { font-size: .8rem; color: #746457; margin: 18px 4px; }
+#paymentDialog { border: 0; padding: 24px; border-radius: 18px; width: min(390px,94vw); box-shadow: 0 12px 60px #23130930; }
+#paymentDialog::backdrop { background: #25170eba; }
+@media(max-width: 800px) { .shift-work { grid-template-columns: 1fr; } }
+@media(max-width: 575px) {
+  .shift-figures { gap: 5px; }
+  .shift-figures button { padding: 10px 7px; }
+  .shift-figures span { display: block; font-size: .77rem; }
+  .shift-figures i { display: block; }
+  .shift-figures strong { font-size: 1.1rem; }
+  .shift-banner::before { inset-inline-start: 35%; opacity: .55; }
+}
+
+.product-thumb img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
