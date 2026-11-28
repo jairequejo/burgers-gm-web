@@ -177,9 +177,11 @@ body {
 .table tbody tr:last-child td { border-bottom: 0; }
 .product-thumb {
   display: inline-grid;
-  width: 36px;
-  height: 36px;
+  flex: none;
+  width: 76px;
+  height: 64px;
   place-items: center;
+  overflow: hidden;
   border-radius: 10px;
   color: #b94708;
   background: #fff2dc;
