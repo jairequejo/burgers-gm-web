@@ -660,7 +660,7 @@ function salesReportResults() {
 }
 
 function usersView() {
-  return `${pageHeader("Equipo del local", "Consulta los permisos de cada perfil de demostración.")}
+  return `${pageHeader("Equipo del local", "Consulta los permisos de cada integrante del equipo.")}
     <div class="work-panel">${Object.values(model.roles).map(account => `<details class="queue-order">
     <summary><span><b>${safe(account.user)}</b><small>${safe(account.label)}</small></span><span>Permisos</span>${icon("bi-chevron-down")}</summary>
     <div class="queue-detail">${account.pages.map(page => safe(account.navigationLabels?.[page] || model.navigation.find(item => item.id === page).label)).join(" · ")}</div>
@@ -1071,15 +1071,6 @@ document.addEventListener("click", (event) => {
     model.deliveryIncidents.push({ orderId: order.id, detail, createdAt: Date.now() });
     renderPage();
     showToast(`Incidencia registrada para ${order.id}.`, "warning");
-    return;
-  }
-  const demoRoleButton = event.target.closest("[data-demo-role]");
-  if (demoRoleButton) {
-    const account = model.roles[demoRoleButton.dataset.demoRole];
-    if (!account) return;
-    document.getElementById("loginUsername").value = account.username;
-    document.getElementById("loginPassword").value = account.password;
-    document.getElementById("loginForm").requestSubmit();
     return;
   }
   const menuCategory = event.target.closest("[data-menu-category]");

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#D92B2B">
+  <meta name="theme-color" content="#291b17">
   <meta name="description" content="Sistema de gestión de pedidos, ventas e inventario de BURGER'S G&M.">
   <title>Burger's G&amp;M | Portal del equipo</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="../assets/css/panel.css">
 </head>
-<body class="bg-light">
+<body class="bg-light login-mode">
   <section id="loginScreen" class="login-screen">
     <div class="container">
       <div class="row justify-content-center align-items-center min-vh-100 py-4">
@@ -22,21 +22,15 @@
               <div class="col-lg-5 login-brand-panel">
                 <div class="login-brand-content">
                   <img class="login-brand-logo" src="../assets/images/logo-burgers-gm.png" alt="Logo de Burger's G&amp;M">
-                  <div class="mt-4 text-uppercase small fw-semibold login-kicker">Portal del equipo</div>
-                  <h1 class="login-brand-title">BURGER'S<br><span>G&amp;M</span></h1>
-                  <p class="login-brand-copy">Pedidos, cocina, caja y abastecimiento del local.</p>
-                  <div class="login-brand-location"><i class="bi bi-geo-alt-fill me-2"></i>Cajamarca, Perú</div>
+                  <strong class="login-brand-title">Burger’s G&amp;M</strong>
+                  <div class="login-brand-location"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Cajamarca, Perú</div>
                 </div>
-                <div class="login-decor login-decor-one"></div>
-                <div class="login-decor login-decor-two"></div>
-                <div class="login-food-icon"><i class="bi bi-egg-fried"></i></div>
               </div>
               <div class="col-lg-7">
                 <div class="login-form-panel">
                   <div class="mb-4">
-                    <div class="eyebrow mb-2">ACCESO DE DEMOSTRACIÓN</div>
-                    <h2 class="h3 fw-bold mb-2">Entrar al turno</h2>
-                    <p class="text-secondary mb-0">Ingresa tus credenciales para continuar.</p>
+                    <h1 id="loginTitle">Acceso del equipo</h1>
+                    <p class="text-secondary mb-0">Ingresa con tu usuario del local para abrir tu panel.</p>
                   </div>
                   <div id="loginError" class="alert alert-danger d-none" role="alert" aria-live="polite">
                     <i class="bi bi-exclamation-circle-fill me-2"></i><span id="loginErrorMessage">Usuario o contraseña incorrectos.</span>
@@ -46,7 +40,7 @@
                       <label class="form-label fw-semibold small" for="loginUsername">Usuario</label>
                       <div class="input-group">
                         <span class="input-group-text bg-white"><i class="bi bi-person text-secondary"></i></span>
-                        <input class="form-control" id="loginUsername" name="username" autocomplete="username" placeholder="Tu usuario" required>
+                        <input class="form-control" id="loginUsername" name="username" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="Tu usuario" required>
                         <div class="invalid-feedback">Ingresa tu usuario.</div>
                       </div>
                     </div>
@@ -59,22 +53,9 @@
                         <div class="invalid-feedback">Ingresa tu contraseña.</div>
                       </div>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center small mb-4">
-                      <span class="text-secondary"><i class="bi bi-shield-lock me-1"></i>Acceso de demostración por rol</span>
-                      <span class="text-secondary">Demo: <strong>demo123</strong></span>
-                    </div>
                     <button class="btn btn-primary btn-lg w-100 login-submit" type="submit">Iniciar sesión <i class="bi bi-arrow-right ms-2"></i></button>
                   </form>
-                  <div class="login-role-section mt-4">
-                    <div class="d-flex align-items-center gap-2 mb-3"><span class="small fw-semibold text-secondary text-nowrap">Probar acceso por rol</span><span class="flex-grow-1 border-top"></span></div>
-                    <div class="d-flex flex-wrap gap-2">
-                      <button class="btn btn-outline-secondary btn-sm role-test-button" type="button" data-demo-role="admin"><i class="bi bi-shield-check me-1"></i>Administrador</button>
-                      <button class="btn btn-outline-secondary btn-sm role-test-button" type="button" data-demo-role="waiter"><i class="bi bi-person-badge me-1"></i>Mesero</button>
-                      <button class="btn btn-outline-secondary btn-sm role-test-button" type="button" data-demo-role="cook"><i class="bi bi-fire me-1"></i>Cocinero</button>
-                      <button class="btn btn-outline-secondary btn-sm role-test-button" type="button" data-demo-role="delivery"><i class="bi bi-bicycle me-1"></i>Delivery</button>
-                    </div>
-                  </div>
-                  <div class="text-center text-secondary small mt-4"><a href="../#carta">Ver carta pública</a> · Prototipo del equipo</div>
+                  <a class="login-back" href="../#carta"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la carta</a>
                 </div>
               </div>
             </div>
@@ -112,7 +93,7 @@
   <main class="main-content">
     <div id="toastRegion" class="toast-container position-fixed top-0 end-0 p-3"></div>
     <div id="appContent" tabindex="-1"></div>
-    <footer class="app-footer text-secondary small mt-5">Portal de demostración · Los cambios se conservan hasta recargar esta pestaña.</footer>
+    <footer class="app-footer text-secondary small mt-5">Los cambios se conservan hasta recargar esta pestaña.</footer>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
