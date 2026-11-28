@@ -502,6 +502,11 @@ body.bg-light:has(.app-shell:not(.d-none)) { background: #f6eddf !important; }
 }
 .product-thumb img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
 
+#productEditor { width: min(450px, 94vw); max-height: 90dvh; overflow: auto; padding: 22px; border: 1px solid #e1d5c6; border-radius: 18px; background: #fffcf5; }
+#productEditor::backdrop { background: #291b1799; }
+#productEditor h2 { font: 700 2rem BarlowCondensed,sans-serif; }
+#productEditor label { display: block; margin: 12px 0 6px; font-weight: 650; }
+.editor-preview { width: 100%; height: 135px; object-fit: contain; background: #f6eddf; border-radius: 10px; }
 /* Acceso del equipo */
 body.login-mode.bg-light { background: #f6eddf !important; }
 .login-screen .login-card { max-width: 850px; margin-inline: auto; border: 1px solid #e1d5c6 !important; background: #fffcf5; box-shadow: 0 16px 60px #291b1715 !important; }
