@@ -501,3 +501,26 @@ body.bg-light:has(.app-shell:not(.d-none)) { background: #f6eddf !important; }
   .rail-link, .stage-picks button, .figure-tile { transition: background-color .16s ease, border-color .16s ease; }
 }
 .product-thumb img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+
+/* Acceso del equipo */
+body.login-mode.bg-light { background: #f6eddf !important; }
+.login-screen .login-card { max-width: 850px; margin-inline: auto; border: 1px solid #e1d5c6 !important; background: #fffcf5; box-shadow: 0 16px 60px #291b1715 !important; }
+.login-brand-panel { min-height: 460px; align-items: flex-end; padding: 32px; background: linear-gradient(0deg,#291b17 0%,#291b17e6 21%,#291b1708 79%), url(../images/web/local.webp) 52% center / cover; }
+.login-brand-logo { width: 58px; height: 58px; border-width: 2px; box-shadow: none; }
+.login-brand-title { display: block; color: #fffcf5; font: 700 2.5rem/1 BarlowCondensed,sans-serif; letter-spacing: -.02em; margin: 12px 0 0; }
+.login-brand-location { margin-top: 7px; color: #ffd996; }
+.login-form-panel { max-width: 500px; margin: auto; padding: clamp(30px,4vw,62px) clamp(24px,4vw,56px); }
+#loginTitle { margin-bottom: 8px; color: #291b17; font: 700 clamp(2.1rem,3.5vw,3.1rem)/1.05 BarlowCondensed,sans-serif; }
+.login-submit { background: #b52e27; border-color: #b52e27; border-radius: 12px; }
+.login-submit:hover, .login-submit:focus-visible { background: #92231e; border-color: #92231e; }
+.login-back { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; color: #6c5d55; font-size: .84rem; margin-top: 10px; }
+.login-back:hover { color: #92231e; }
+@media(max-width: 991.98px) {
+  .login-brand-panel { min-height: 125px; padding: 22px 24px; background-position: center, center 45%; background-image: linear-gradient(90deg,#291b17f5 8%,#291b17a6 65%,#291b1733),url(../images/web/local.webp); }
+  .login-brand-content { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; }
+  .login-brand-logo { grid-row: span 2; }
+  .login-brand-title, .login-brand-location { margin: 0; }
+  .login-brand-title { font-size: 2rem; }
+  .login-form-panel { max-width: none; }
+  .login-screen .login-card { max-width: 500px; }
+}
