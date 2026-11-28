@@ -98,8 +98,8 @@ img { display: block; max-width: 100%; }
 .result-count { margin: 4px 0 16px; color: var(--ink-soft); font-size: .82rem; }
 .product-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,235px),1fr)); gap: clamp(14px,2vw,28px); align-items: start; }
 .product-card { align-self: stretch; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; display: flex; flex-direction: column; }
-.product-media { margin: 0; aspect-ratio: 1.5; overflow: hidden; background: var(--warm); }
-.product-media img { width: 100%; height: 100%; object-fit: cover; object-position: center 54%; }
+.product-media { margin: 0; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--warm); }
+.product-media img { width: 100%; height: 100%; object-fit: contain; }
 .product-copy { padding: 15px 16px 12px; }
 .product-copy h3 { margin: 0 0 6px; font: 700 1.65rem/1.04 var(--display); }
 .product-copy p { margin: 0; color: var(--ink-soft); font-size: .86rem; }
@@ -254,7 +254,6 @@ img { display: block; max-width: 100%; }
 @media (max-width: 767px) {
   .product-grid { grid-template-columns: minmax(0,1fr); gap: 20px; }
   .menu-section { padding-inline: clamp(12px,4vw,32px); }
-  .product-media { aspect-ratio: 4 / 3; }
   .product-copy { padding: 15px 16px 12px; }
   .product-copy h3 { font-size: 1.75rem; }
   .product-copy p { font-size: 1rem; line-height: 1.45; }
@@ -327,8 +326,7 @@ img { display: block; max-width: 100%; }
   .delivery-poster .courier-art { transition: transform .3s ease; }
   .delivery-poster:focus-within .courier-art { transform: translateX(5px); }
   @media (hover: hover) { .delivery-poster:hover .courier-art { transform: translateX(5px); } }
-  .product-media img, .button, .add-button, .feature-picker button { transition: transform .19s ease, background-color .19s ease, border-color .19s ease; }
-  @media (hover: hover) { .product-card:hover .product-media img { transform: scale(1.035); } }
+  .button, .add-button, .feature-picker button { transition: transform .19s ease, background-color .19s ease, border-color .19s ease; }
   button:active { transform: translateY(1px); }
 }
 @media (prefers-reduced-motion: reduce) {
