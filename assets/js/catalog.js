@@ -1,3 +1,7 @@
+import { drinkImages } from "./drink-images.js";
+import { mealImages } from "./meal-images.js";
+import { sideImages } from "./side-images.js";
+
 // Carta fotografiada de Burger's G&M. Confirma precios y disponibilidad con el local.
 // Los precios ilegibles o ausentes en la foto se representan con null.
 export const ORDER_PHONE = "51931652410";
@@ -107,8 +111,6 @@ const rows = [
 const slug = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-// Las imágenes generadas son ilustrativas. Las hamburguesas tienen variantes propias;
-// los demás artículos comparten una imagen de su familia hasta contar con fotos reales.
 const burgerPhotos = Object.freeze({
   "Hamburguesa clásica": "hamburguesa-clasica.webp",
   "Hamburguesa urbana": "hamburguesa-urbana.webp",
@@ -125,24 +127,12 @@ const burgerPhotos = Object.freeze({
   "Hamburguesa salvaje": "hamburguesa-salvaje.webp",
   "Hamburguesa G&M": "hamburguesa-gm.webp"
 });
-const familyPhotos = Object.freeze({
-  "Salchipapas": "salchipapa.webp",
-  "Pollo broaster": "broaster.webp",
-  "Chaufa": "chaufa.webp",
-  "Alitas": "alitas-bbq.webp",
-  "Sándwiches": "sandwich-pollo.webp",
-  "Filetes de pollo": "filete-pollo.webp",
-  "Ensaladas de frutas": "ensalada-frutas.webp",
-  "Bebidas": "bebidas-variadas.webp",
-  "Jugos": "jugos-variados.webp",
-  "Batidos": "batidos-variados.webp",
-  "Extras": "extras-variados.webp"
+const productPhotos = Object.freeze({
+  ...Object.fromEntries(Object.entries(burgerPhotos).map(([name, file]) => [name, "assets/images/web/" + file])),
+  ...mealImages,
+  ...drinkImages,
+  ...sideImages
 });
-const illustrativePhoto = (category, name) => {
-  if (category === "Bebidas" && name.startsWith("Chicha morada")) return "assets/images/web/chicha.webp";
-  const file = category === "Hamburguesas" ? burgerPhotos[name] : familyPhotos[category];
-  return file ? `assets/images/web/${file}` : null;
-};
 
 export const catalog = Object.freeze(rows.map(([category, name, price, description, image]) => Object.freeze({
   id: `${slug(category)}-${slug(name)}`,
@@ -150,7 +140,7 @@ export const catalog = Object.freeze(rows.map(([category, name, price, descripti
   name,
   price,
   description,
-  image: image || illustrativePhoto(category, name)
+  image: image || productPhotos[name]
 })));
 
 export const categories = Object.freeze([

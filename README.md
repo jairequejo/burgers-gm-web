@@ -32,7 +32,7 @@ El carrito se conserva en el almacenamiento local del navegador. Los datos perso
 
 ## Añadir fotografías
 
-La portada permite comparar y agregar tres hamburguesas destacadas. La galería muestra fotos reales del local y de las hamburguesas servidas. Hay 26 imágenes ilustrativas: una por cada una de las 14 hamburguesas y 12 representaciones de otras familias. Varias opciones comparten una imagen referencial hasta recibir fotos individuales del negocio. Consulta [la guía de imágenes](assets/images/README.md) para sustituirlas.
+La portada permite comparar y agregar tres hamburguesas destacadas. La galería muestra fotos reales del local y de las hamburguesas servidas. La carta usa 88 imágenes para 90 opciones. Cada receta y presentación tiene su imagen. Los dos precios de papas extras comparten una foto y los dos precios de chaufa extra también, porque la carta impresa no especifica tamaños. Consulta [la guía de imágenes](assets/images/README.md) para sustituirlas.
 
 ## Alcance del panel
 

@@ -54,12 +54,16 @@ test("no permite crear un mensaje sin dirección o celular válido", () => {
   assert.throws(() => formatOrderMessage(cart, { name: "Ana", phone: "987654321", address: "" }));
 });
 
-test("cada plato tiene una imagen local disponible y las hamburguesas tienen imágenes distintas", () => {
+test("cada receta y presentación tiene su imagen disponible", () => {
+  const recipesByImage = new Map();
   for (const item of catalog) {
     assert.ok(item.image && existsSync(new URL("../" + item.image, import.meta.url)), item.name);
+    // La carta ofrece dos precios para estos extras sin especificar otra presentación.
+    const recipe = item.category === "Extras" ? item.name.replace(/ \(opción de S\/ [\d.]+\)$/, "") : item.name;
+    const key = item.category + "/" + recipe;
+    if (recipesByImage.has(item.image)) assert.equal(recipesByImage.get(item.image), key);
+    recipesByImage.set(item.image, key);
   }
-  const burgers = catalog.filter((item) => item.category === "Hamburguesas");
-  assert.equal(new Set(burgers.map((item) => item.image)).size, burgers.length);
 });
 
 test("el cliente puede enviar solo su punto GPS o solo su dirección", () => {

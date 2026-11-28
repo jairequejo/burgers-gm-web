@@ -2,7 +2,7 @@
 
 La portada alterna tres imágenes ilustrativas optimizadas. La galería incluye la fotografía real de hamburguesas entregada por el usuario (`hero-burgers-real.png`). `local-burgers-gm.png`, `local-2.png` y `local-3.png` muestran el local. El logo original está en `logo-burgers-gm.png`.
 
-Las imágenes de productos de la carta son ilustraciones generadas con IA. La carpeta `web/` incluye sus versiones WebP y las versiones optimizadas de las fotos del local y del logo. Hay una variante para cada hamburguesa. Otras opciones comparten una imagen de su familia, por lo que deben entenderse como representaciones generales y no como fotografías del plato exacto. El texto de la web lo aclara.
+Las imágenes de productos de la carta son ilustraciones generadas con IA. La carpeta `web/` incluye sus versiones WebP y las versiones optimizadas de las fotos del local y del logo. La carta usa 88 imágenes para 90 opciones. Cada receta y presentación tiene su imagen. Los dos precios de papas extras comparten una foto y los dos precios de chaufa extra también, porque la carta impresa no especifica tamaños.
 
 ## Sustituir una imagen por una foto real
 
