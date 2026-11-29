@@ -450,6 +450,22 @@ function formatCustomerName(customer) {
   return name;
 }
 
+function formatOrderCode(id, idx = 0) {
+  const clean = String(id || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  if (clean.length >= 5) {
+    return `PED-${clean.slice(-5)}`;
+  }
+  return `PED-${String(idx + 1).padStart(4, "0")}`;
+}
+
+function formatCustomerName(customer) {
+  const name = String(customer || "").trim();
+  if (!name || name.toLowerCase() === "cliente mostrador") {
+    return "Cliente";
+  }
+  return name;
+}
+
 function queueContent() {
   const orders = model.orders.filter(order => queueGroups[queueFilter].includes(order.status));
   return orders.map((order, idx) => `<details class="queue-order" data-order-id="${safe(order.id)}">
@@ -497,7 +513,7 @@ function dashboardView() {
         ${critical.map(i => `<div class="stock-line"><b>${safe(i.name)}</b><span>${i.stock} / mín. ${i.minimum} ${safe(i.unit)}</span></div>`).join("") || "<p>Todos los insumos están sobre el mínimo.</p>"}
         <button class="text-action" data-page="inventory">Ir a abastecimiento ${icon("bi-arrow-right")}</button></section>
         <section class="work-panel"><h2>Incidencias del equipo</h2>
-        ${incidents.map(i => `<div class="shift-incident"><b>${safe(i.area)} · ${safe(i.orderId)}</b><p>${safe([i.ingredient, i.level, i.detail].filter(Boolean).join(" · "))}</p></div>`).join("") || "<p>Cocina y delivery aún no han reportado incidencias.</p>"}</section></div></div>`;
+        ${incidents.map((i, idx) => `<div class="shift-incident"><b>${safe(i.area)} · ${safe(formatOrderCode(i.orderId, idx))}</b><p>${safe([i.ingredient, i.level, i.detail].filter(Boolean).join(" · "))}</p></div>`).join("") || "<p>Cocina y delivery aún no han reportado incidencias.</p>"}</section></div></div>`;
 }
 
 const shiftStages = {
@@ -517,9 +533,9 @@ function staffDashboardView() {
     <div class="d-flex flex-wrap gap-2">${model.currentRole === "delivery" ? `<button type="button" class="btn btn-primary btn-sm" data-page="orders">${icon("bi-bicycle", "me-1")}Ver mis entregas</button>` : ""}<button class="agenda-all" data-stage="" aria-pressed="${!stageFilter}">Ver todas</button></div></div>
     <div class="stage-picks">${stages.map(([status,label]) => `<button data-stage="${status}" aria-pressed="${stageFilter === status}">
       <span>${label}</span><strong>${visible.filter(order => order.status === status).length}</strong></button>`).join("")}</div>
-    <div class="station-list">${orders.map(order => `<details class="queue-order" data-order-id="${safe(order.id)}"><summary><span><b>${safe(order.id)}</b>
-      <small>${safe(model.currentRole === "delivery" ? order.address || order.customer : order.channel)} · ${safe(order.time)}</small></span>
-      ${statusPill(order.status, order.pendingSync)}${icon("bi-chevron-down")}</summary><div class="queue-detail"><p>${safe(order.product)} · ${safe(order.customer)}</p>
+    <div class="station-list">${orders.map((order, idx) => `<details class="queue-order" data-order-id="${safe(order.id)}"><summary><span><b>${safe(formatOrderCode(order.id, idx))}</b>
+      <small>${safe(model.currentRole === "delivery" ? order.address || formatCustomerName(order.customer) : order.channel)} · ${safe(order.time)}</small></span>
+      ${statusPill(order.status, order.pendingSync)}${icon("bi-chevron-down")}</summary><div class="queue-detail"><p>${safe(order.product)} · ${safe(formatCustomerName(order.customer))}</p>
       ${collectionButton(order)}</div></details>`).join("") || "<p class='queue-empty'>No hay pedidos en esta etapa del turno.</p>"}</div></section>`;
 }
 
@@ -697,7 +713,7 @@ function staffOrdersView() {
 
 function deliveryOrdersView() {
   const orders = getVisibleOrders();
-  const cards = orders.length ? orders.map((order) => {
+  const cards = orders.length ? orders.map((order, idx) => {
     const nextLabel = order.status === "Listo" ? "Marcar en camino" : order.status === "En camino" ? "Confirmar entrega y cobro" : "";
     const incident = model.deliveryIncidents.filter((entry) => entry.orderId === order.id).at(-1);
     const hasCoords = Number.isFinite(Number(order.latitude)) && Number.isFinite(Number(order.longitude));
@@ -706,7 +722,7 @@ function deliveryOrdersView() {
       : (order.address || "").trim();
     const mapHref = mapQuery ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}` : "";
     return `<div class="col-12 col-xl-6"><article class="card border-0 shadow-sm h-100 delivery-card"><div class="card-body">
-      <div class="d-flex justify-content-between align-items-start gap-2"><div><div class="text-secondary small">${safe(order.id)}</div><h2 class="h5 fw-bold mb-1">${safe(order.customer)}</h2></div>${statusPill(order.status, order.pendingSync)}</div>
+      <div class="d-flex justify-content-between align-items-start gap-2"><div><div class="text-secondary small">${safe(formatOrderCode(order.id, idx))}</div><h2 class="h5 fw-bold mb-1">${safe(formatCustomerName(order.customer))}</h2></div>${statusPill(order.status, order.pendingSync)}</div>
       <p class="delivery-address">${icon("bi-geo-alt-fill")} ${safe(order.address || "Dirección no registrada")}</p>
       <p class="text-secondary small mb-2"><strong>Pedido:</strong> ${safe(order.product)}</p>
       <div class="delivery-total"><span>Total del pedido</span><strong>${money(order.total)}</strong></div>
@@ -740,7 +756,7 @@ function kitchenWaitMinutes(order) {
   return Math.max(0, Math.floor((Date.now() - createdAt) / 60000));
 }
 
-function kitchenOrderCard(order) {
+function kitchenOrderCard(order, idx = 0) {
   const wait = kitchenWaitMinutes(order);
   const waitClass = wait >= kitchenWaitLimitMinutes ? "bg-danger text-white" : "bg-warning text-dark";
   const borderClass = order.status === "Pendiente" ? "border-danger" : order.status === "En preparación" ? "border-warning" : "border-success";
@@ -753,7 +769,7 @@ function kitchenOrderCard(order) {
     <article class="card kitchen-order-card border-start border-4 ${borderClass} h-100">
       <div class="card-header bg-white border-0 pb-0">
         <div class="d-flex justify-content-between align-items-start gap-2">
-          <div><h2 class="h5 fw-bold mb-2">#${safe(order.id)}</h2><span class="badge ${channelClass}">${safe(kitchenChannelLabel(order.channel))}</span></div>
+          <div><h2 class="h5 fw-bold mb-2">#${safe(formatOrderCode(order.id, idx))}</h2><span class="badge ${channelClass}">${safe(kitchenChannelLabel(order.channel))}</span></div>
           <span class="badge kitchen-wait ${waitClass}" data-order-wait="${safe(order.id)}">${wait} min esperando</span>
         </div>
         <div class="d-flex justify-content-between align-items-center mt-3 small text-secondary"><span>Hora del pedido</span><span>${safe(order.time)}</span></div>
@@ -782,7 +798,7 @@ function kitchenMonitorView() {
   const pendingCount = activeOrders.filter((order) => order.status === "Pendiente").length;
   const preparingCount = activeOrders.filter((order) => order.status === "En preparación").length;
   const incidents = [...model.stockIncidents].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 3);
-  const incidentAlerts = incidents.length ? `<div class="alert alert-danger border-0 mb-3"><strong>${icon("bi-exclamation-octagon-fill", "me-2")}Incidencias de stock reportadas</strong><ul class="mb-0 mt-2">${incidents.map((incident) => `<li>${safe(incident.detail)} · ${safe(incident.orderId)}</li>`).join("")}</ul></div>` : "";
+  const incidentAlerts = incidents.length ? `<div class="alert alert-danger border-0 mb-3"><strong>${icon("bi-exclamation-octagon-fill", "me-2")}Incidencias de stock reportadas</strong><ul class="mb-0 mt-2">${incidents.map((incident, idx) => `<li>${safe(incident.detail)} · ${safe(formatOrderCode(incident.orderId, idx))}</li>`).join("")}</ul></div>` : "";
   return `${pageHeader("Monitor de cocina", "Prioriza las comandas por tiempo de espera y mantén el equipo al día.", `<span class="badge rounded-pill text-bg-success-subtle text-success py-2 px-3">${icon("bi-broadcast", "me-1")}En vivo</span>`)}
     ${incidentAlerts}
     <div class="kitchen-board rounded-4 p-3 p-lg-4">
@@ -791,7 +807,7 @@ function kitchenMonitorView() {
         <div class="d-flex flex-wrap gap-2"><span class="badge bg-warning text-dark">${pendingCount} pendientes</span><span class="badge bg-info text-dark">${preparingCount} en preparación</span><span class="badge bg-success">${activeOrders.filter((order) => order.status === "Listo").length} listos</span></div>
       </div>
       <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" id="kitchenOrderGrid">
-        ${activeOrders.length ? activeOrders.map(kitchenOrderCard).join("") : '<div class="col-12"><div class="kitchen-empty text-center py-5"><i class="bi bi-check2-circle fs-1"></i><div class="mt-2">No hay comandas pendientes.</div></div></div>'}
+        ${activeOrders.length ? activeOrders.map((order, idx) => kitchenOrderCard(order, idx)).join("") : '<div class="col-12"><div class="kitchen-empty text-center py-5"><i class="bi bi-check2-circle fs-1"></i><div class="mt-2">No hay comandas pendientes.</div></div></div>'}
       </div>
     </div>`;
 }
