@@ -1176,6 +1176,10 @@ function clearLoginError() {
 }
 
 function login(roleId) {
+  const station = { admin: "gerencia", waiter: "mesas", cook: "cocina", delivery: "reparto" }[roleId];
+  const stationLink = document.getElementById("stationAppLink");
+  stationLink.href = "./?app=" + station;
+  stationLink.lastChild.textContent = "App de " + station.charAt(0).toUpperCase() + station.slice(1);
   stageFilter = "";
   model.currentRole = roleId;
   model.currentPage = "dashboard";

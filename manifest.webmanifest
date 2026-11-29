@@ -8,16 +8,22 @@
   "background_color": "#fffcf5",
   "icons": [
     {
-      "src": "assets/images/logo-burgers-gm.png",
+      "src": "assets/icons/pwa/carta-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/pwa/carta-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/images/web/logo.webp",
-      "sizes": "192x192",
-      "type": "image/webp",
-      "purpose": "any"
+      "src": "assets/icons/pwa/carta-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

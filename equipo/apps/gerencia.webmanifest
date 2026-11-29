@@ -1,0 +1,30 @@
+{
+  "name": "Burger’s G&M · Gerencia",
+  "short_name": "G&M Gerencia",
+  "lang": "es-PE",
+  "start_url": "../?app=gerencia",
+  "scope": "../",
+  "display": "standalone",
+  "theme_color": "#291b17",
+  "background_color": "#fffcf5",
+  "icons": [
+    {
+      "src": "../../assets/icons/pwa/gerencia-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../assets/icons/pwa/gerencia-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../../assets/icons/pwa/gerencia-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

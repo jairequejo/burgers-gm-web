@@ -1,4 +1,5 @@
-const CACHE_NAME = "burgers-gm-v2";
+const CACHE_NAME = "burgers-gm-v3";
+const stations = ["gerencia", "mesas", "cocina", "reparto"];
 
 const PRECACHE_URLS = [
   "./",
@@ -6,6 +7,11 @@ const PRECACHE_URLS = [
   "./equipo/",
   "./equipo/index.html",
   "./manifest.webmanifest",
+  "./assets/js/portal-pwa.js",
+  ...["equipo", ...stations].map(station => "./equipo/apps/" + station + ".webmanifest"),
+  ...["carta", ...stations].flatMap(station =>
+    ["192", "512", "maskable-512", "180"].map(size => "./assets/icons/pwa/" + station + "-" + size + ".png")
+  ),
   "./assets/css/menu.css",
   "./assets/css/panel.css",
   "./assets/js/menu.js",

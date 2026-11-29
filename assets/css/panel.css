@@ -473,3 +473,5 @@ body.bg-light:has(.app-shell:not(.d-none)) { background: #f6eddf !important; }
 .sync-status-bar { display: inline-flex; align-items: center; gap: 6px; }
 .pending-sync-badge { font-size: .72rem; vertical-align: middle; }
 
+
+.login-brand-logo.station-app-logo { border-radius: 14px; border: 0; background: #291b17; }
