@@ -434,17 +434,33 @@ const queueGroups = {
 const paymentMethods = ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"];
 let queueFilter = "Todos";
 
+function formatOrderCode(id, idx = 0) {
+  const clean = String(id || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  if (clean.length >= 5) {
+    return `PED-${clean.slice(-5)}`;
+  }
+  return `PED-${String(idx + 1).padStart(4, "0")}`;
+}
+
+function formatCustomerName(customer) {
+  const name = String(customer || "").trim();
+  if (!name || name.toLowerCase() === "cliente mostrador") {
+    return "Cliente";
+  }
+  return name;
+}
+
 function queueContent() {
   const orders = model.orders.filter(order => queueGroups[queueFilter].includes(order.status));
-  return orders.map(order => `<details class="queue-order" data-order-id="${safe(order.id)}">
-    <summary><span><b>${safe(order.id)}</b><small>${safe(order.channel)} · ${safe(order.customer)}</small></span>
+  return orders.map((order, idx) => `<details class="queue-order" data-order-id="${safe(order.id)}">
+    <summary><span><b>${safe(formatOrderCode(order.id, idx))}</b><small>${safe(order.channel)} · ${safe(formatCustomerName(order.customer))}</small></span>
     ${statusPill(order.status, order.pendingSync)}${icon("bi-chevron-down")}</summary>
     <div class="queue-detail"><p>${safe(order.product)}</p><p>${money(order.total)} · ${safe(order.time)}</p>
     ${order.assignedDelivery ? `<p>Repartidor: ${safe(order.assignedDelivery)}</p>` : ""}
     ${order.items?.filter(i => i.note).map(i => `<p>${safe(i.name)} · ${safe(i.note)}</p>`).join("") || ""}
     ${order.channel==="Delivery" && order.status!=="En camino" ? `<label class="form-label">Asignar repartidor
       <select class="form-select" data-dispatch="${safe(order.id)}"><option value="">Selecciona al repartidor</option>
-      ${model.users.filter(u=>u.activo && u.rol==="delivery").map(u=>`<option value="${safe(u.usuario)}" ${u.usuario===order.assignedId?"selected":""}>${safe(u.nombre)}</option>`).join("")}</select></label>` : ""}
+        ${model.users.filter(u=>u.activo && u.rol==="delivery").map(u=>`<option value="${safe(u.usuario)}" ${u.usuario===order.assignedId?"selected":""}>${safe(u.nombre)}</option>`).join("")}</select></label>` : ""}
     ${collectionButton(order)}</div></details>`).join("") || '<p class="queue-empty">No quedan pedidos en esta etapa.</p>';
 }
 
