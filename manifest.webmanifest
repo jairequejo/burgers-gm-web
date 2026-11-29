@@ -1,0 +1,29 @@
+{
+  "name": "Burger's G&M",
+  "short_name": "Burger's G&M",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#21120e",
+  "background_color": "#fffcf5",
+  "icons": [
+    {
+      "src": "assets/icons/pwa/carta-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/pwa/carta-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/pwa/carta-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

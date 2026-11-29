@@ -1,4 +1,7 @@
 import { projectUrl, publishableKey } from "./supabase-config.js";
+import { isNetworkFailure } from "./offline-queue.js";
+
+const PUBLIC_MENU_CACHE_KEY = "burgers-gm-public-menu-v1";
 
 export const configured = Boolean(projectUrl && publishableKey);
 const root = projectUrl.replace(/\/$/, "");
@@ -10,17 +13,40 @@ export function productFromRow(row) {
   return { id: row.id, name: row.nombre, category: row.categoria, price: row.precio,
     description: row.descripcion, image, available: row.disponible ?? true, version: row.version };
 }
-export async function publicMenu() {
-  const response = await fetch(root + "/rest/v1/rpc/carta_publica", {
-    method: "POST", headers: { apikey: publishableKey, "Content-Type": "application/json" }, body: "{}",
-    cache: "no-store"
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(()=>({}));
-    if (response.status===404 && error.code==="PGRST202") return null;
-    throw new Error("No se pudo consultar la carta del local.");
+function readCachedPublicMenu() {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(PUBLIC_MENU_CACHE_KEY);
+    if (!raw) return null;
+    const rowsData = JSON.parse(raw);
+    return Array.isArray(rowsData) ? rowsData.map(productFromRow) : null;
+  } catch {
+    return null;
   }
-  return (await response.json()).map(productFromRow);
+}
+
+export async function publicMenu() {
+  try {
+    const response = await fetch(root + "/rest/v1/rpc/carta_publica", {
+      method: "POST", headers: { apikey: publishableKey, "Content-Type": "application/json" }, body: "{}",
+      cache: "no-store"
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(()=>({}));
+      if (response.status===404 && error.code==="PGRST202") return null;
+      throw new Error("No se pudo consultar la carta del local.");
+    }
+    const rowsData = await response.json();
+    if (typeof localStorage !== "undefined") {
+      try { localStorage.setItem(PUBLIC_MENU_CACHE_KEY, JSON.stringify(rowsData)); } catch {}
+    }
+    return rowsData.map(productFromRow);
+  } catch (error) {
+    if (isNetworkFailure(error)) {
+      return readCachedPublicMenu();
+    }
+    throw error;
+  }
 }
 
 export const db = configured && globalThis.supabase
@@ -33,11 +59,12 @@ export async function result(query) {
 }
 export function rpc(name, args) { return result(db.rpc(name,args)); }
 
-export async function rows(table, key, columns = "*") {
+export async function rows(table, key, columns = "*", apply = null) {
   const all = [];
   // La paginación por clave también funciona con un límite del servidor menor a 1000.
   for (;;) {
     let query = db.from(table).select(columns).order(key).limit(500);
+    if (apply) query = apply(query);
     if (all.length) query = query.gt(key,all.at(-1)[key]);
     const page = await result(query);
     if (!page.length) return all;
@@ -50,7 +77,7 @@ const channelLabel = p => p.canal === "delivery" ? "Delivery" : p.canal === "rec
 const clock = new Intl.DateTimeFormat("es-PE",{timeZone:"America/Lima",hour:"2-digit",minute:"2-digit",hour12:false});
 function orderFromRow(p, lines, contact, assigned) {
   const items = lines.map(d => ({ productId:d.producto, name:d.nombre, quantity:d.cantidad, note:d.observacion || "", price:d.precio_unitario }));
-  return {id:p.id, channel:channelLabel(p),status:states[p.estado],createdAt:Date.parse(p.creado_en), time:clock.format(new Date(p.creado_en)),
+  return {id:p.id, channel:channelLabel(p),status:states[p.estado],paid:["completado","entregado"].includes(p.estado),createdAt:Date.parse(p.creado_en), time:clock.format(new Date(p.creado_en)),
     customer:contact?.cliente || "Cliente mostrador",address:contact?.direccion || (contact?.latitud != null ? [contact.latitud,contact.longitud].join(", ") : ""),
     items, product:items.map(i=>i.quantity+"× "+i.name).join(", "), total:items.reduce((sum,i)=>sum+i.quantity*(i.price ?? 0),0),
     assignedDelivery:assigned?.nombre || "", assignedId:assigned?.usuario };
@@ -58,13 +85,14 @@ function orderFromRow(p, lines, contact, assigned) {
 export async function loadShift(profile, period) {
   const admin = profile.rol === "admin";
   const cook = profile.rol === "cocina";
+  const since = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
   const [products,staff,tickets,incidents,ingredients,purchases,receipts,sales] = await Promise.all([
     admin || profile.rol==="mesero" ? rows("productos","id") : [],
     admin ? rows("personal","usuario") : [profile],
-    cook ? rpc("comandas_cocina") : rows("pedidos","id","*,detalle_pedido(*),contacto_pedido(*),repartos(*)"),
-    rows("incidencias","id"), admin ? rows("insumos","id") : [],
+    cook ? rpc("comandas_cocina") : rows("pedidos","id","*,detalle_pedido(*),contacto_pedido(*),repartos(*)", q => q.or(`estado.in.(pendiente,preparando,listo,en_camino),creado_en.gte.${since}`)),
+    rows("incidencias","id","*", q => q.gte("fecha", since)), admin ? rows("insumos","id") : [],
     admin ? rows("ordenes_abastecimiento","id","*,insumos_solicitados(*)") : [],
-    admin ? rows("recepciones","id") : [],
+    admin ? rows("recepciones","id","*", q => q.gte("fecha", since)) : [],
     admin ? rpc("ventas_intervalo",{desde:period.startDate,hasta:period.endDate}) : []
   ]);
   let orders;
