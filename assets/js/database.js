@@ -33,11 +33,12 @@ export async function result(query) {
 }
 export function rpc(name, args) { return result(db.rpc(name,args)); }
 
-export async function rows(table, key, columns = "*") {
+export async function rows(table, key, columns = "*", apply = null) {
   const all = [];
   // La paginación por clave también funciona con un límite del servidor menor a 1000.
   for (;;) {
     let query = db.from(table).select(columns).order(key).limit(500);
+    if (apply) query = apply(query);
     if (all.length) query = query.gt(key,all.at(-1)[key]);
     const page = await result(query);
     if (!page.length) return all;
@@ -58,13 +59,14 @@ function orderFromRow(p, lines, contact, assigned) {
 export async function loadShift(profile, period) {
   const admin = profile.rol === "admin";
   const cook = profile.rol === "cocina";
+  const since = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
   const [products,staff,tickets,incidents,ingredients,purchases,receipts,sales] = await Promise.all([
     admin || profile.rol==="mesero" ? rows("productos","id") : [],
     admin ? rows("personal","usuario") : [profile],
-    cook ? rpc("comandas_cocina") : rows("pedidos","id","*,detalle_pedido(*),contacto_pedido(*),repartos(*)"),
-    rows("incidencias","id"), admin ? rows("insumos","id") : [],
+    cook ? rpc("comandas_cocina") : rows("pedidos","id","*,detalle_pedido(*),contacto_pedido(*),repartos(*)", q => q.or(`estado.in.(pendiente,preparando,listo,en_camino),creado_en.gte.${since}`)),
+    rows("incidencias","id","*", q => q.gte("fecha", since)), admin ? rows("insumos","id") : [],
     admin ? rows("ordenes_abastecimiento","id","*,insumos_solicitados(*)") : [],
-    admin ? rows("recepciones","id") : [],
+    admin ? rows("recepciones","id","*", q => q.gte("fecha", since)) : [],
     admin ? rpc("ventas_intervalo",{desde:period.startDate,hasta:period.endDate}) : []
   ]);
   let orders;
