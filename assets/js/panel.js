@@ -422,7 +422,14 @@ function orderRows(orders) {
 }
 
 function getVisibleOrders() {
-  if (model.currentRole === "delivery") return model.orders.filter((order) => order.channel === "Delivery" && order.assignedId === profile.usuario && ["Listo", "En camino", "Entregado"].includes(order.status));
+  if (model.currentRole === "delivery") {
+    return model.orders.filter(
+      (order) =>
+        order.channel === "Delivery" &&
+        (!order.assignedId || order.assignedId === profile.usuario) &&
+        ["Listo", "En camino", "Entregado"].includes(order.status)
+    );
+  }
   return model.orders.filter((order) => !role().orderChannel || order.channel === role().orderChannel);
 }
 
@@ -658,21 +665,25 @@ function canModifyOrder(order) {
 function renderActiveOrders() {
   const orders = getVisibleOrders().filter((order) => ["Pendiente", "En preparación", "Listo"].includes(order.status));
   document.getElementById("activeOrderCount").textContent = `${orders.length} ${orders.length === 1 ? "activo" : "activos"}`;
-  document.getElementById("activeOrderTableBody").innerHTML = orders.length ? orders.map((order) => {
+  document.getElementById("activeOrderTableBody").innerHTML = orders.length ? orders.map((order, idx) => {
     const editable = canModifyOrder(order);
     const details = order.items?.length
       ? order.items.map((item) => `${item.quantity}× ${safe(item.name)}${item.note ? ` <span class="text-secondary">(${safe(item.note)})</span>` : ""}`).join("<br>")
       : safe(order.product);
     return `<tr>
-      <td class="fw-semibold">${safe(order.id)}</td><td>${safe(order.customer || "Cliente mostrador")}</td><td>${safe(order.channel)}</td>
-      <td class="small">${details}</td><td>${statusPill(order.status, order.pendingSync)}</td><td class="fw-semibold text-nowrap">${money(order.total)}</td>
+      <td class="fw-semibold">${safe(formatOrderCode(order.id, idx))}</td>
+      <td>${safe(formatCustomerName(order.customer))}</td>
+      <td>${safe(order.channel)}</td>
+      <td class="small">${details}</td>
+      <td>${statusPill(order.status, order.pendingSync)}</td>
+      <td class="fw-semibold text-nowrap">${money(order.total)}</td>
       <td class="text-end text-nowrap">
         ${collectionButton(order)}
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-edit-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Modificar pedido" : "No se puede modificar una hamburguesa o un pedido en preparación"}" aria-label="${editable ? `Modificar pedido ${safe(order.id)}` : `No se puede modificar el pedido ${safe(order.id)}`}">${icon("bi-pencil")}</button>
-        <button type="button" class="btn btn-outline-danger btn-sm ms-1" data-cancel-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Cancelar pedido" : "No se puede cancelar una hamburguesa o un pedido en preparación"}" aria-label="${editable ? `Cancelar pedido ${safe(order.id)}` : `No se puede cancelar el pedido ${safe(order.id)}`}">${icon("bi-x-lg")}</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-edit-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Modificar pedido" : "No se puede modificar una hamburguesa o un pedido en preparación"}">${icon("bi-pencil")}</button>
+        <button type="button" class="btn btn-outline-danger btn-sm ms-1" data-cancel-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Cancelar pedido" : "No se puede cancelar una hamburguesa o un pedido en preparación"}">${icon("bi-x-lg")}</button>
       </td>
     </tr>`;
-  }).join("") : `<tr><td colspan="7"><div class="empty-state">${icon("bi-receipt")}No hay pedidos activos.</div></td></tr>`;
+  }).join("") : '<tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt"></i>No hay pedidos activos.</div></td></tr>';
 }
 
 function updateOrderEntryView() {
