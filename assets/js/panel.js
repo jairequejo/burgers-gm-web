@@ -450,21 +450,6 @@ function formatCustomerName(customer) {
   return name;
 }
 
-function formatOrderCode(id, idx = 0) {
-  const clean = String(id || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-  if (clean.length >= 5) {
-    return `PED-${clean.slice(-5)}`;
-  }
-  return `PED-${String(idx + 1).padStart(4, "0")}`;
-}
-
-function formatCustomerName(customer) {
-  const name = String(customer || "").trim();
-  if (!name || name.toLowerCase() === "cliente mostrador") {
-    return "Cliente";
-  }
-  return name;
-}
 
 function queueContent() {
   const orders = model.orders.filter(order => queueGroups[queueFilter].includes(order.status));
