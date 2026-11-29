@@ -1,4 +1,7 @@
 import { projectUrl, publishableKey } from "./supabase-config.js";
+import { isNetworkFailure } from "./offline-queue.js";
+
+const PUBLIC_MENU_CACHE_KEY = "burgers-gm-public-menu-v1";
 
 export const configured = Boolean(projectUrl && publishableKey);
 const root = projectUrl.replace(/\/$/, "");
@@ -10,17 +13,40 @@ export function productFromRow(row) {
   return { id: row.id, name: row.nombre, category: row.categoria, price: row.precio,
     description: row.descripcion, image, available: row.disponible ?? true, version: row.version };
 }
-export async function publicMenu() {
-  const response = await fetch(root + "/rest/v1/rpc/carta_publica", {
-    method: "POST", headers: { apikey: publishableKey, "Content-Type": "application/json" }, body: "{}",
-    cache: "no-store"
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(()=>({}));
-    if (response.status===404 && error.code==="PGRST202") return null;
-    throw new Error("No se pudo consultar la carta del local.");
+function readCachedPublicMenu() {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(PUBLIC_MENU_CACHE_KEY);
+    if (!raw) return null;
+    const rowsData = JSON.parse(raw);
+    return Array.isArray(rowsData) ? rowsData.map(productFromRow) : null;
+  } catch {
+    return null;
   }
-  return (await response.json()).map(productFromRow);
+}
+
+export async function publicMenu() {
+  try {
+    const response = await fetch(root + "/rest/v1/rpc/carta_publica", {
+      method: "POST", headers: { apikey: publishableKey, "Content-Type": "application/json" }, body: "{}",
+      cache: "no-store"
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(()=>({}));
+      if (response.status===404 && error.code==="PGRST202") return null;
+      throw new Error("No se pudo consultar la carta del local.");
+    }
+    const rowsData = await response.json();
+    if (typeof localStorage !== "undefined") {
+      try { localStorage.setItem(PUBLIC_MENU_CACHE_KEY, JSON.stringify(rowsData)); } catch {}
+    }
+    return rowsData.map(productFromRow);
+  } catch (error) {
+    if (isNetworkFailure(error)) {
+      return readCachedPublicMenu();
+    }
+    throw error;
+  }
 }
 
 export const db = configured && globalThis.supabase

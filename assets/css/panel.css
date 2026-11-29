@@ -470,3 +470,6 @@ body.bg-light:has(.app-shell:not(.d-none)) { background: #f6eddf !important; }
 @media(max-width: 991.98px) {
   .login-screen .login-card { max-width: 500px; }
 }
+.sync-status-bar { display: inline-flex; align-items: center; gap: 6px; }
+.pending-sync-badge { font-size: .72rem; vertical-align: middle; }
+

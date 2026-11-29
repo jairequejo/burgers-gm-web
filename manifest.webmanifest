@@ -1,0 +1,23 @@
+{
+  "name": "Burger's G&M",
+  "short_name": "Burger's G&M",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#21120e",
+  "background_color": "#fffcf5",
+  "icons": [
+    {
+      "src": "assets/images/logo-burgers-gm.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/images/web/logo.webp",
+      "sizes": "192x192",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}

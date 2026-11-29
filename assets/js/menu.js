@@ -514,6 +514,11 @@ if (typeof document !== "undefined") {
       phoneInput.setCustomValidity("");
     }
     if (!form.reportValidity()) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      error.textContent = "Sin conexión a internet. Tu pedido sigue guardado en el carrito para enviarlo apenas tengas Wi-Fi.";
+      error.hidden = false;
+      return;
+    }
     try {
       const message = formatOrderMessage(cart, {
         name: $("customerName").value,
@@ -556,4 +561,22 @@ if (typeof document !== "undefined") {
     $("resultCount").hidden = true;
   }
   if (location.hash === "#carrito") openCart(null);
+}
+
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloading) return;
+    if (document.querySelector("#cartDrawer[open]")) return;
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+    .then((reg) => {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") reg.update().catch(() => {});
+      });
+    })
+    .catch(() => {});
 }
