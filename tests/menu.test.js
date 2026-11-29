@@ -87,3 +87,13 @@ test("el recojo pide hora en el local y omite los datos del reparto", () => {
   assert.doesNotMatch(message, /delivery|Dirección anterior|Referencia anterior|google.com/i);
   assert.throws(() => formatOrderMessage(cart, { ...customer, phone: "" }));
 });
+
+test("RF-06 y RF-04: valida nombre de cliente con letras y soporta todos los medios de pago", () => {
+  const cart = [{ id: catalog[0].id, quantity: 1 }];
+  assert.throws(() => formatOrderMessage(cart, { name: "12345", phone: "987654321", address: "Cajamarca" }));
+  assert.throws(() => formatOrderMessage(cart, { name: "A", phone: "987654321", address: "Cajamarca" }));
+  for (const payment of ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"]) {
+    const msg = formatOrderMessage(cart, { name: "María O'Connor", phone: "987654321", address: "Jr. Lima 100", payment });
+    assert.match(msg, new RegExp(`Forma de pago: ${payment}`));
+  }
+});

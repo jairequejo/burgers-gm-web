@@ -41,7 +41,7 @@
                       <div class="input-group">
                         <span class="input-group-text bg-white"><i class="bi bi-person text-secondary"></i></span>
                         <input class="form-control" id="loginUsername" type="email" name="username" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="nombre@correo.com" required>
-                        <div class="invalid-feedback">Ingresa tu usuario.</div>
+                        <div class="invalid-feedback">Ingresa tu correo del equipo.</div>
                       </div>
                     </div>
                     <div class="mb-3">
@@ -109,7 +109,7 @@
           <label for="incidentIngredient" class="form-label fw-semibold small">Insumo crítico</label>
           <select class="form-select mb-3" id="incidentIngredient" required>
             <option value="">Selecciona el insumo</option>
-            <option>Pollo</option><option>Carne</option><option>Papas</option><option>Aceite</option><option>Gas</option>
+            <option>Pollo</option><option>Carne</option><option>Papas</option><option>Aceite</option><option>Gas</option><option value="Otro / Equipo">Otro / Equipo</option>
           </select>
           <label for="incidentLevel" class="form-label fw-semibold small">Nivel de incidencia</label>
           <select class="form-select mb-3" id="incidentLevel" required>
@@ -118,6 +118,7 @@
           <label for="incidentDetail" class="form-label fw-semibold small">Detalle</label>
           <textarea class="form-control" id="incidentDetail" rows="3" maxlength="240" placeholder="Indica la cantidad faltante o describe la incidencia..." required></textarea>
           <div class="form-text">El aviso quedará visible para el equipo en el monitor de cocina.</div>
+          <div id="stockIncidentError" class="alert alert-danger d-none py-2 small mt-3 mb-0" role="alert"></div>
         </div>
         <div class="modal-footer border-0 pt-0">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
@@ -151,6 +152,7 @@
             <label id="receiptCompleteLabel" hidden><input type="checkbox" id="receiptComplete"> Esta entrega completa el insumo solicitado.</label>
           <div class="form-text">Solo las recepciones conformes incrementan las existencias.</div>
           </fieldset>
+          <div id="purchaseReceiptError" class="alert alert-danger d-none py-2 small mt-3 mb-0" role="alert"></div>
         </div>
         <div class="modal-footer border-0 pt-0">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
@@ -165,6 +167,7 @@
       <p id="paymentSummary"></p><label for="paymentChoice" class="form-label">Medio de pago recibido</label>
       <select class="form-select mb-3" name="method" id="paymentChoice" required><option value="">Seleccionar</option>
       <option>Efectivo</option><option>Yape</option><option>Plin</option><option>Tarjeta</option><option>Transferencia</option></select>
+      <div id="paymentDialogError" class="alert alert-danger d-none py-2 small mb-3" role="alert"></div>
       <button class="btn btn-primary w-100" type="submit">Confirmar cobro</button>
     </form>
   </dialog>

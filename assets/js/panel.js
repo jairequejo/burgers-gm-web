@@ -20,27 +20,64 @@ async function refresh() {
   if (current !== profile) return;
   Object.assign(model,snapshot);
 }
-async function operation(task) {
-  if (busy) return;
-  busy = true;
-  try { await task(); }
-  catch (error) { showToast(error.message,"warning"); }
-  finally { busy = false; }
+function showInlineError(element, message) {
+  if (!element) return;
+  element.textContent = message;
+  element.classList.remove("d-none");
 }
-async function commit(name,args,done) {
+function clearInlineError(element) {
+  if (!element) return;
+  element.textContent = "";
+  element.classList.add("d-none");
+}
+function isValidCustomerName(value) {
+  const name = String(value ?? "").replace(/\s+/g, " ").trim();
+  const letters = (name.match(/\p{L}/gu) || []).length;
+  return letters >= 2 && /^[\p{L}\s.'-]+$/u.test(name);
+}
+function normalizeOrderChannel(channel) {
+  if (!channel || channel === "En tienda") return "Salón - Mesa 01";
+  const mesaMatch = String(channel).trim().match(/^(?:Sal[oó]n\s*-\s*)?Mesa\s+0*(\d+)$/i);
+  if (mesaMatch) {
+    const num = Number(mesaMatch[1]);
+    if (num >= 1 && num <= 10) return `Salón - Mesa ${String(num).padStart(2, "0")}`;
+  }
+  return String(channel).trim();
+}
+async function operation(task, onError) {
+  if (busy) {
+    showToast("Espera un momento, hay una operación en curso.", "warning");
+    return;
+  }
+  busy = true;
+  document.body.style.cursor = "progress";
+  try { await task(); }
+  catch (error) {
+    if (onError) onError(error);
+    else showToast(error.message,"warning");
+  }
+  finally {
+    busy = false;
+    document.body.style.cursor = "";
+  }
+}
+async function commit(name,args,done,onError) {
   await operation(async () => {
     await rpc(name,args);
     done?.();
     await refresh();
     renderPage();
     showToast("Cambios guardados.");
-  });
+  }, onError);
 }
 const model = {
   currentRole: null,
   currentPage: "dashboard",
   sessionActive: false,
   currentIncidentOrderId: null,
+  orderSearch: "",
+  orderStatusFilter: "",
+  inventorySearch: "",
   stockIncidents: [],
   deliveryIncidents: [],
   purchaseOrders: [],
@@ -158,7 +195,7 @@ function pageHeader(title, subtitle, action = "") {
 
 function statCard(label, value, iconName, color, note) {
   return `<div class="col-6 col-xl-3"><div class="card border-0 shadow-sm stat-card h-100"><div class="card-body">
-    <div class="d-flex justify-content-between align-items-start"><span class="stat-label">${label}</span><span class="stat-icon ${color}">${icon(iconName)}</span></div>
+    <div class="d-flex justify-content-between align-items-start gap-2"><span class="stat-label">${label}</span><span class="stat-icon flex-shrink-0 ${color}">${icon(iconName)}</span></div>
     <div class="stat-value">${value}</div><span class="trend-up">${note}</span>
   </div></div></div>`;
 }
@@ -169,7 +206,7 @@ function statusPill(status) {
 }
 
 function orderRows(orders) {
-  if (!orders.length) return '<tr><td colspan="6"><div class="empty-state"><i class="bi bi-inbox"></i>No hay pedidos que coincidan con los filtros.</div></td></tr>';
+  if (!orders.length) return `<tr><td colspan="6"><div class="empty-state">${icon("bi-inbox")}No hay pedidos que coincidan con los filtros.</div></td></tr>`;
   return orders.map((order) => `<tr>
     <td class="fw-semibold">${safe(order.id)}</td><td>${safe(order.customer)}<div class="text-secondary small">${safe(order.channel)}</div></td>
     <td>${safe(order.product)}</td><td>${safe(order.time)}</td><td>${statusPill(order.status)}</td>
@@ -192,7 +229,7 @@ let queueFilter = "Todos";
 
 function queueContent() {
   const orders = model.orders.filter(order => queueGroups[queueFilter].includes(order.status));
-  return orders.map(order => `<details class="queue-order">
+  return orders.map(order => `<details class="queue-order" data-order-id="${safe(order.id)}">
     <summary><span><b>${safe(order.id)}</b><small>${safe(order.channel)} · ${safe(order.customer)}</small></span>
     ${statusPill(order.status)}${icon("bi-chevron-down")}</summary>
     <div class="queue-detail"><p>${safe(order.product)}</p><p>${money(order.total)} · ${safe(order.time)}</p>
@@ -254,10 +291,10 @@ function staffDashboardView() {
     Number(a.createdAt || 0) - Number(b.createdAt || 0));
   return `${stationHeader()}<section class="station-agenda work-panel"><div class="agenda-title">
     <h2>${model.currentRole === "delivery" ? "Entregas asignadas" : "Comandas del turno"}</h2>
-    <button class="agenda-all" data-stage="" aria-pressed="${!stageFilter}">Ver todas</button></div>
+    <div class="d-flex flex-wrap gap-2">${model.currentRole === "delivery" ? `<button type="button" class="btn btn-primary btn-sm" data-page="orders">${icon("bi-bicycle", "me-1")}Ver mis entregas</button>` : ""}<button class="agenda-all" data-stage="" aria-pressed="${!stageFilter}">Ver todas</button></div></div>
     <div class="stage-picks">${stages.map(([status,label]) => `<button data-stage="${status}" aria-pressed="${stageFilter === status}">
       <span>${label}</span><strong>${visible.filter(order => order.status === status).length}</strong></button>`).join("")}</div>
-    <div class="station-list">${orders.map(order => `<details class="queue-order"><summary><span><b>${safe(order.id)}</b>
+    <div class="station-list">${orders.map(order => `<details class="queue-order" data-order-id="${safe(order.id)}"><summary><span><b>${safe(order.id)}</b>
       <small>${safe(model.currentRole === "delivery" ? order.address || order.customer : order.channel)} · ${safe(order.time)}</small></span>
       ${statusPill(order.status)}${icon("bi-chevron-down")}</summary><div class="queue-detail"><p>${safe(order.product)} · ${safe(order.customer)}</p>
       ${collectionButton(order)}</div></details>`).join("") || "<p class='queue-empty'>No hay pedidos en esta etapa del turno.</p>"}</div></section>`;
@@ -270,11 +307,15 @@ function orderEntryView() {
     const mesa = `Salón - Mesa ${String(index + 1).padStart(2, "0")}`;
     return `<option value="${mesa}" ${model.comanda.channel === mesa ? "selected" : ""}>${mesa}</option>`;
   }).join("");
+  const standardChannels = new Set([...Array.from({ length: 10 }, (_, i) => `Salón - Mesa ${String(i + 1).padStart(2, "0")}`), "Para llevar", "Delivery"]);
+  const extraChannelOption = model.comanda.channel && !standardChannels.has(model.comanda.channel)
+    ? `<option value="${safe(model.comanda.channel)}" selected>${safe(model.comanda.channel)}</option>`
+    : "";
   return `${pageHeader("Carta y registro de pedidos", "Arma la comanda, agrega indicaciones y envíala a cocina.")}
     <nav class="pos-shortcuts d-lg-none" aria-label="Secciones del pedido">
-      <button data-pos-section="posMenu"><i class="bi bi-grid"></i> Carta</button>
-      <button data-pos-section="posDraft"><i class="bi bi-basket"></i> Comanda <b id="draftQuantity"></b></button>
-      <button data-pos-section="posOrders"><i class="bi bi-receipt"></i> Activos</button>
+      <button data-pos-section="posMenu">${icon("bi-grid")} Carta</button>
+      <button data-pos-section="posDraft">${icon("bi-basket")} Comanda <b id="draftQuantity"></b></button>
+      <button data-pos-section="posOrders">${icon("bi-receipt")} Activos</button>
     </nav>
     <div class="row g-4 align-items-start">
       <div class="col-lg-7 pos-section" id="posMenu" tabindex="-1">
@@ -296,6 +337,7 @@ function orderEntryView() {
               <optgroup label="Salón">${mesaOptions}</optgroup>
               <option value="Para llevar" ${model.comanda.channel === "Para llevar" ? "selected" : ""}>Para llevar</option>
               <option value="Delivery" ${model.comanda.channel === "Delivery" ? "selected" : ""}>Delivery</option>
+              ${extraChannelOption}
             </select>
             <div class="mb-3"><label for="orderCustomer" class="form-label small fw-semibold">Cliente <span class="text-secondary fw-normal">(opcional)</span></label><input id="orderCustomer" class="form-control" maxlength="60" value="${safe(model.comanda.customer)}" placeholder="Nombre del cliente"></div>
             <div class="mb-3 ${model.comanda.channel === "Delivery" ? "" : "d-none"}" id="deliveryAddressField">
@@ -381,7 +423,7 @@ function renderComanda() {
 }
 
 function orderContainsHamburger(order) {
-  if (order.items?.some((item) => item.category === "Hamburguesas")) return true;
+  if (order.items?.some((item) => model.products.find((product) => product.id === item.productId)?.category === "Hamburguesas")) return true;
   return model.products.some((product) => product.category === "Hamburguesas" && order.product.includes(product.name));
 }
 
@@ -402,11 +444,11 @@ function renderActiveOrders() {
       <td class="small">${details}</td><td>${statusPill(order.status)}</td><td class="fw-semibold text-nowrap">${money(order.total)}</td>
       <td class="text-end text-nowrap">
         ${collectionButton(order)}
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-edit-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Modificar pedido" : "No se puede modificar una hamburguesa o un pedido en preparación"}">${icon("bi-pencil")}</button>
-        <button type="button" class="btn btn-outline-danger btn-sm ms-1" data-cancel-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Cancelar pedido" : "No se puede cancelar una hamburguesa o un pedido en preparación"}">${icon("bi-x-lg")}</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-edit-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Modificar pedido" : "No se puede modificar una hamburguesa o un pedido en preparación"}" aria-label="${editable ? `Modificar pedido ${safe(order.id)}` : `No se puede modificar el pedido ${safe(order.id)}`}">${icon("bi-pencil")}</button>
+        <button type="button" class="btn btn-outline-danger btn-sm ms-1" data-cancel-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Cancelar pedido" : "No se puede cancelar una hamburguesa o un pedido en preparación"}" aria-label="${editable ? `Cancelar pedido ${safe(order.id)}` : `No se puede cancelar el pedido ${safe(order.id)}`}">${icon("bi-x-lg")}</button>
       </td>
     </tr>`;
-  }).join("") : '<tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt"></i>No hay pedidos activos.</div></td></tr>';
+  }).join("") : `<tr><td colspan="7"><div class="empty-state">${icon("bi-receipt")}No hay pedidos activos.</div></td></tr>`;
 }
 
 function updateOrderEntryView() {
@@ -418,12 +460,13 @@ function updateOrderEntryView() {
 function staffOrdersView() {
   const title = role().navigationLabels?.orders || pageDetails.orders.title;
   const subtitle = model.currentRole === "delivery" ? "Consulta tus pedidos asignados y actualiza su estado de entrega." : pageDetails.orders.subtitle;
+  const statuses = ["Pendiente", "En preparación", "Listo", "Completado", "Cancelado"];
   return `${pageHeader(title, subtitle)}
     <div class="card border-0 shadow-sm"><div class="card-body">
       <div class="row g-2 align-items-center mb-3">
-        <div class="col-12 col-md"><div class="input-group"><span class="input-group-text bg-white border-end-0">${icon("bi-search")}</span><input id="orderSearch" class="form-control border-start-0" placeholder="Buscar por pedido o cliente..." aria-label="Buscar pedidos"></div></div>
-        <div class="col-6 col-md-3"><select id="orderStatusFilter" class="form-select" aria-label="Filtrar por estado"><option value="">Todos los estados</option><option>Pendiente</option><option>En preparación</option><option>Listo</option><option>Completado</option><option>Cancelado</option></select></div>
-        <div class="col-6 col-md-auto"><button class="btn btn-light w-100" id="clearOrderFilters"><i class="bi bi-arrow-counterclockwise me-1"></i>Limpiar</button></div>
+        <div class="col-12 col-md"><div class="input-group"><span class="input-group-text bg-white border-end-0">${icon("bi-search")}</span><input id="orderSearch" class="form-control border-start-0" value="${safe(model.orderSearch)}" placeholder="Buscar por pedido o cliente..." aria-label="Buscar pedidos"></div></div>
+        <div class="col-6 col-md-3"><select id="orderStatusFilter" class="form-select" aria-label="Filtrar por estado"><option value="">Todos los estados</option>${statuses.map(s => `<option value="${s}" ${model.orderStatusFilter === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+        <div class="col-6 col-md-auto"><button class="btn btn-light w-100" id="clearOrderFilters">${icon("bi-arrow-counterclockwise", "me-1")}Limpiar</button></div>
       </div>
       <div class="d-flex flex-wrap align-items-center justify-content-between mb-2"><h2 class="panel-title mb-0">Pedidos recientes</h2><span class="text-secondary small" id="orderCount"></span></div>
     </div><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Pedido</th><th>Cliente / canal</th><th>Producto</th><th>Hora</th><th>Estado</th><th class="text-end">Total</th></tr></thead><tbody id="orderTableBody"></tbody></table></div></div>`;
@@ -434,13 +477,19 @@ function deliveryOrdersView() {
   const cards = orders.length ? orders.map((order) => {
     const nextLabel = order.status === "Listo" ? "Marcar en camino" : order.status === "En camino" ? "Confirmar entrega y cobro" : "";
     const incident = model.deliveryIncidents.filter((entry) => entry.orderId === order.id).at(-1);
+    const hasCoords = Number.isFinite(Number(order.latitude)) && Number.isFinite(Number(order.longitude));
+    const mapQuery = hasCoords
+      ? `${Number(order.latitude).toFixed(6)},${Number(order.longitude).toFixed(6)}`
+      : (order.address || "").trim();
+    const mapHref = mapQuery ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}` : "";
     return `<div class="col-12 col-xl-6"><article class="card border-0 shadow-sm h-100 delivery-card"><div class="card-body">
       <div class="d-flex justify-content-between align-items-start gap-2"><div><div class="text-secondary small">${safe(order.id)}</div><h2 class="h5 fw-bold mb-1">${safe(order.customer)}</h2></div>${statusPill(order.status)}</div>
-      <p class="delivery-address"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> ${safe(order.address || "Dirección no registrada")}</p>
+      <p class="delivery-address">${icon("bi-geo-alt-fill")} ${safe(order.address || "Dirección no registrada")}</p>
       <p class="text-secondary small mb-2"><strong>Pedido:</strong> ${safe(order.product)}</p>
       <div class="delivery-total"><span>Total del pedido</span><strong>${money(order.total)}</strong></div>
       ${incident ? `<p class="alert alert-warning small py-2">Incidencia reportada: ${safe(incident.detail)}</p>` : ""}
       <div class="d-flex flex-wrap gap-2">${nextLabel ? `<button type="button" class="btn btn-primary btn-sm" data-delivery-next="${safe(order.id)}">${nextLabel}</button>` : ""}
+        ${mapHref ? `<a class="btn btn-outline-primary btn-sm" href="${safe(mapHref)}" target="_blank" rel="noopener noreferrer">${icon("bi-map", "me-1")}Abrir en mapa</a>` : ""}
         ${order.status !== "Entregado" ? `<button type="button" class="btn btn-outline-secondary btn-sm" data-delivery-incident="${safe(order.id)}">Reportar incidencia</button>` : ""}</div>
       <div id="delivery-incident-${safe(order.id)}" class="delivery-incident-form mt-3 d-none">
         <label class="form-label small fw-semibold" for="delivery-incident-text-${safe(order.id)}">Describe la incidencia</label>
@@ -509,9 +558,9 @@ function kitchenMonitorView() {
     .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
   const pendingCount = activeOrders.filter((order) => order.status === "Pendiente").length;
   const preparingCount = activeOrders.filter((order) => order.status === "En preparación").length;
-  const incidents = model.stockIncidents.slice(-3).reverse();
-  const incidentAlerts = incidents.length ? `<div class="alert alert-danger border-0 mb-3"><strong><i class="bi bi-exclamation-octagon-fill me-2"></i>Incidencias de stock reportadas</strong><ul class="mb-0 mt-2">${incidents.map((incident) => `<li>${safe(incident.detail)} · ${safe(incident.orderId)}</li>`).join("")}</ul></div>` : "";
-  return `${pageHeader("Monitor de cocina", "Prioriza las comandas por tiempo de espera y mantén el equipo al día.", '<span class="badge rounded-pill text-bg-success-subtle text-success py-2 px-3"><i class="bi bi-broadcast me-1"></i>En vivo</span>')}
+  const incidents = [...model.stockIncidents].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 3);
+  const incidentAlerts = incidents.length ? `<div class="alert alert-danger border-0 mb-3"><strong>${icon("bi-exclamation-octagon-fill", "me-2")}Incidencias de stock reportadas</strong><ul class="mb-0 mt-2">${incidents.map((incident) => `<li>${safe(incident.detail)} · ${safe(incident.orderId)}</li>`).join("")}</ul></div>` : "";
+  return `${pageHeader("Monitor de cocina", "Prioriza las comandas por tiempo de espera y mantén el equipo al día.", `<span class="badge rounded-pill text-bg-success-subtle text-success py-2 px-3">${icon("bi-broadcast", "me-1")}En vivo</span>`)}
     ${incidentAlerts}
     <div class="kitchen-board rounded-4 p-3 p-lg-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 text-light mb-3">
@@ -568,8 +617,12 @@ function salesView() {
 }
 
 function reportsView() {
+  const today = localDateISO();
+  const shiftDate = (timestamp) => new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date(timestamp));
   const quantities = new Map();
-  for (const order of model.orders.filter(o => o.status !== "Cancelado")) {
+  for (const order of model.orders.filter(o => o.status !== "Cancelado" && Number.isFinite(o.createdAt) && shiftDate(o.createdAt) === today)) {
     for (const line of order.items || []) {
       quantities.set(line.name, (quantities.get(line.name) || 0) + line.quantity);
     }
@@ -591,8 +644,9 @@ function inventoryPanel() {
       <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div><h2 class="panel-title mb-1">Existencias e insumos críticos</h2><p class="text-secondary small mb-0">Revisa niveles actuales frente al stock mínimo definido.</p></div>
         <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#purchaseReceiptModal"><i class="bi bi-box-arrow-in-down me-1"></i>Registrar Compra / Recepción</button>
-          <button type="button" class="btn btn-primary btn-sm" id="generateSupplyOrder"><i class="bi bi-file-earmark-plus me-1"></i>Generar Orden de Abastecimiento</button>
+          <div class="input-group input-group-sm" style="width:auto"><span class="input-group-text bg-white border-end-0">${icon("bi-search")}</span><input id="inventorySearch" class="form-control border-start-0" value="${safe(model.inventorySearch)}" placeholder="Buscar insumo..." aria-label="Buscar insumo"></div>
+          <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#purchaseReceiptModal">${icon("bi-box-arrow-in-down", "me-1")}Registrar Compra / Recepción</button>
+          <button type="button" class="btn btn-primary btn-sm" id="generateSupplyOrder">${icon("bi-file-earmark-plus", "me-1")}Generar Orden de Abastecimiento</button>
         </div>
       </div>
       <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Insumo</th><th>Unidad de medida</th><th>Stock actual</th><th>Stock mínimo</th><th>Estado</th></tr></thead><tbody id="inventoryTableBody">${inventoryRows()}</tbody></table></div>
@@ -606,12 +660,18 @@ function inventoryPanel() {
 }
 
 function inventoryRows() {
-  return model.inventory.map((item) => {
+  const query = model.inventorySearch.trim().toLowerCase();
+  const items = model.inventory.filter((item) => !query || `${item.name} ${item.unit}`.toLowerCase().includes(query));
+  if (!items.length) return `<tr><td colspan="5"><div class="empty-state">${icon("bi-box-seam")}No hay insumos que coincidan con la búsqueda.</div></td></tr>`;
+  return items.map((item) => {
+    const outOfStock = item.stock <= 0;
     const critical = item.stock <= item.minimum;
     const severe = item.stock < item.minimum * 0.75;
-    const badge = critical
-      ? `<span class="badge ${severe ? "bg-danger" : "bg-warning text-dark"}">Stock Mínimo</span>`
-      : '<span class="badge bg-success">Óptimo</span>';
+    const badge = outOfStock
+      ? '<span class="badge bg-danger">Agotado</span>'
+      : critical
+        ? `<span class="badge ${severe ? "bg-danger" : "bg-warning text-dark"}">Stock Mínimo</span>`
+        : '<span class="badge bg-success">Óptimo</span>';
     return `<tr><td class="fw-semibold">${safe(item.name)}</td><td>${safe(item.unit)}</td><td class="${critical ? "stock-low" : "stock-ok"}">${item.stock} ${safe(item.unit)}</td><td>${item.minimum} ${safe(item.unit)}</td><td>${badge}</td></tr>`;
   }).join("");
 }
@@ -669,25 +729,35 @@ function renderPage() {
   if (!role().pages.includes(model.currentPage)) model.currentPage = "dashboard";
   renderNavigation();
   const content = document.getElementById("appContent");
+  const openQueueOrderIds = new Set(
+    [...content.querySelectorAll("details.queue-order[open][data-order-id]")].map((el) => el.dataset.orderId)
+  );
   content.innerHTML = views[model.currentPage]();
+  for (const details of content.querySelectorAll("details.queue-order[data-order-id]")) {
+    if (openQueueOrderIds.has(details.dataset.orderId)) details.open = true;
+  }
   if (model.currentPage === "orders") {
     if (["admin", "waiter"].includes(model.currentRole)) updateOrderEntryView();
     else if (model.currentRole === "cook") updateKitchenWaitTimers();
+    else if (document.getElementById("orderTableBody")) updateOrderTable();
   }
   if (model.currentPage === "inventory") updateInventoryTable();
-
 }
 
 function updateOrderTable() {
-  const search = (document.getElementById("orderSearch")?.value || "").trim().toLowerCase();
-  const status = document.getElementById("orderStatusFilter")?.value || "";
+  const searchInput = document.getElementById("orderSearch");
+  const statusSelect = document.getElementById("orderStatusFilter");
+  if (searchInput) model.orderSearch = searchInput.value;
+  if (statusSelect) model.orderStatusFilter = statusSelect.value;
+  const search = model.orderSearch.trim().toLowerCase();
+  const status = model.orderStatusFilter;
   const filtered = getVisibleOrders().filter((order) => (!status || order.status === status) &&
     `${order.id} ${order.customer} ${order.product}`.toLowerCase().includes(search));
   document.getElementById("orderTableBody").innerHTML = orderRows(filtered);
   document.getElementById("orderCount").textContent = `${filtered.length} ${filtered.length === 1 ? "pedido" : "pedidos"}`;
 }
 
-function updateInventoryTable(forceLowStock) {
+function updateInventoryTable() {
   const tableBody = document.getElementById("inventoryTableBody");
   if (tableBody) tableBody.innerHTML = inventoryRows();
 }
@@ -728,16 +798,24 @@ function generateSupplyOrder() {
 function registerPurchaseReceipt(event) {
   event.preventDefault();
   if (!model.sessionActive || model.currentRole !== "admin") return;
+  const modalError = document.getElementById("purchaseReceiptError");
+  clearInlineError(modalError);
   const ingredientName = document.getElementById("purchaseIngredient").value;
   const quantity = Number(document.getElementById("purchaseQuantity").value);
   const supplier = document.getElementById("purchaseSupplier").value.trim();
   const quality = document.querySelector('input[name="purchaseQuality"]:checked')?.value;
   const ingredient = model.inventory.find((item) => item.name === ingredientName);
-  if (!ingredient || !Number.isFinite(quantity) || quantity <= 0 || !quality) return;
+  if (!ingredient || !Number.isFinite(quantity) || quantity <= 0 || !supplier || !quality) {
+    showInlineError(modalError, "Completa insumo, cantidad válida, proveedor y control de calidad.");
+    return;
+  }
   const accepted = quality === "Conforme";
   const orderId = document.getElementById("receiptOrder").value;
   const purchase = model.purchaseOrders.find(o => o.id === orderId && o.status === "Pendiente");
-  if (orderId && (!purchase || !purchase.items.includes(ingredientName) || purchase.received?.includes(ingredientName))) return;
+  if (orderId && (!purchase || !purchase.items.includes(ingredientName) || purchase.received?.includes(ingredientName))) {
+    showInlineError(modalError, "La orden o el insumo seleccionado ya no está pendiente de recepción.");
+    return;
+  }
   const form=event.currentTarget;
   const signature=JSON.stringify([orderId,ingredient.id,supplier,quantity,accepted,document.getElementById("receiptComplete").checked]);
   if (form.dataset.signature!==signature) { form.dataset.requestId=crypto.randomUUID(); form.dataset.signature=signature; }
@@ -745,7 +823,7 @@ function registerPurchaseReceipt(event) {
     p_cantidad:quantity,p_conforme:accepted,p_completa:Boolean(purchase && document.getElementById("receiptComplete").checked)},()=>{
     delete form.dataset.signature;
     bootstrap.Modal.getInstance(document.getElementById("purchaseReceiptModal")).hide();
-  });
+  }, (err) => showInlineError(modalError, err.message || "No se pudo registrar la recepción."));
 }
 
 function downloadSalesReport() {
@@ -777,7 +855,15 @@ function resetComanda() {
 function sendComanda() {
   const error = document.getElementById("comandaError");
   const addressInput = document.getElementById("deliveryAddress");
+  const customerInput = document.getElementById("orderCustomer");
   if (!model.comanda.items.length) return;
+  if (model.comanda.customer.trim() && !isValidCustomerName(model.comanda.customer)) {
+    customerInput.classList.add("is-invalid");
+    error.textContent = "Ingresa un nombre de cliente válido (mínimo 2 letras, sin números ni símbolos).";
+    error.classList.remove("d-none");
+    customerInput.focus();
+    return;
+  }
   if (model.comanda.channel === "Delivery" && !model.comanda.address.trim()) {
     addressInput.classList.add("is-invalid");
     error.textContent = "Ingresa la dirección para enviar este pedido por delivery.";
@@ -795,14 +881,33 @@ function sendComanda() {
     return;
   }
   if (!items.length) return;
-  const draft=model.comanda;
-  const channel=draft.channel==="Delivery"?"delivery":draft.channel==="Para llevar"?"recojo":"salon";
+  error.classList.add("d-none");
+  const draft = model.comanda;
+  const channel = draft.channel === "Delivery" ? "delivery" : draft.channel === "Para llevar" ? "recojo" : "salon";
   draft.requestId ??= crypto.randomUUID();
-  commit(draft.editingOrderId?"editar_pedido":"registrar_pedido",{
-    p_id:draft.editingOrderId || draft.requestId,p_canal:channel,
-    p_items:items.map(i=>({producto:i.productId,cantidad:i.quantity,observacion:i.note})),
-    p_contacto:{cliente:draft.customer.trim(),direccion:channel==="delivery"?draft.address.trim():null,mesa:channel==="salon"?draft.channel:null}
-  },resetComanda);
+  const isEdit = Boolean(draft.editingOrderId);
+  operation(async () => {
+    try {
+      await rpc(isEdit ? "editar_pedido" : "registrar_pedido", {
+        p_id: draft.editingOrderId || draft.requestId, p_canal: channel,
+        p_items: items.map(i => ({ producto: i.productId, cantidad: i.quantity, observacion: i.note })),
+        p_contacto: { cliente: draft.customer.trim(), direccion: channel === "delivery" ? draft.address.trim() : null, mesa: channel === "salon" ? draft.channel : null }
+      });
+      resetComanda();
+      await refresh();
+      renderPage();
+      showToast("Cambios guardados.");
+    } catch (err) {
+      error.textContent = err.message || "No se pudo enviar la comanda.";
+      error.classList.remove("d-none");
+      if (isEdit) {
+        try {
+          await refresh();
+          renderPage();
+        } catch { /* mantener mensaje de error principal */ }
+      }
+    }
+  });
 }
 
 function beginOrderEdit(orderId) {
@@ -823,7 +928,7 @@ function beginOrderEdit(orderId) {
     return;
   }
   model.comanda.items = existingItems.map((item) => ({ productId: item.productId, quantity: item.quantity, note: item.note || "" }));
-  model.comanda.channel = order.channel === "En tienda" ? "Salón - Mesa 01" : order.channel;
+  model.comanda.channel = normalizeOrderChannel(order.channel);
   model.comanda.customer = order.customer === "Cliente mostrador" ? "" : order.customer;
   model.comanda.address = order.address || "";
   model.comanda.editingOrderId = order.id;
@@ -840,7 +945,7 @@ function clearLoginError() {
   document.getElementById("loginError").classList.add("d-none");
   document.getElementById("loginUsername").classList.remove("is-invalid");
   document.getElementById("loginPassword").classList.remove("is-invalid");
-  document.querySelector("#loginUsername").parentElement.querySelector(".invalid-feedback").textContent = "Ingresa tu usuario.";
+  document.querySelector("#loginUsername").parentElement.querySelector(".invalid-feedback").textContent = "Ingresa tu correo del equipo.";
   document.querySelector("#loginPassword").parentElement.querySelector(".invalid-feedback").textContent = "Ingresa tu contraseña.";
 }
 
@@ -863,6 +968,9 @@ function logout() {
   model.currentRole = null;
   model.currentPage = "dashboard";
   resetComanda();
+  model.orderSearch = "";
+  model.orderStatusFilter = "";
+  model.inventorySearch = "";
   model.comanda.category = "Todas";
   model.comanda.search = "";
   document.getElementById("appShell").classList.add("d-none");
@@ -930,23 +1038,39 @@ function canCollect(order) {
   return ["admin", "waiter"].includes(model.currentRole) && order.status === "Listo" && order.channel !== "Delivery";
 }
 
+let paymentOpener = null;
 function openCollection(order) {
   if (!canCollect(order)) return;
+  paymentOpener = document.activeElement;
   const dialog = document.getElementById("paymentDialog");
   dialog.dataset.orderId = order.id;
   dialog.querySelector("form").reset();
+  clearInlineError(document.getElementById("paymentDialogError"));
   document.getElementById("paymentSummary").textContent = order.id + " · " + order.customer + " · " + money(order.total);
   dialog.showModal();
 }
 
 const paymentDialog = document.getElementById("paymentDialog");
 paymentDialog.querySelector(".payment-close").addEventListener("click", () => paymentDialog.close());
+paymentDialog.addEventListener("close", () => {
+  clearInlineError(document.getElementById("paymentDialogError"));
+  const target = paymentOpener?.isConnected
+    ? paymentOpener
+    : document.querySelector(`[data-collect="${CSS.escape(paymentDialog.dataset.orderId || "")}"]`) || document.getElementById("appContent");
+  target?.focus({ preventScroll: true });
+  paymentOpener = null;
+});
 paymentDialog.querySelector("form").addEventListener("submit", event => {
   event.preventDefault();
+  const dialogError = document.getElementById("paymentDialogError");
+  clearInlineError(dialogError);
   const order = model.orders.find(o => o.id === paymentDialog.dataset.orderId);
   const method = event.target.elements.method.value;
-  if (!canCollect(order) || !paymentMethods.includes(method) || model.sales.some(s => s.orderId === order.id)) return;
-  commit("cobrar_pedido",{p_pedido:order.id,p_medio:method},()=>paymentDialog.close());
+  if (!canCollect(order) || !paymentMethods.includes(method) || model.sales.some(s => s.orderId === order.id)) {
+    showInlineError(dialogError, "Selecciona un medio de pago válido para este pedido.");
+    return;
+  }
+  commit("cobrar_pedido",{p_pedido:order.id,p_medio:method},()=>paymentDialog.close(),(err)=>showInlineError(dialogError, err.message || "No se pudo registrar el cobro."));
 });
 
 document.addEventListener("click", (event) => {
@@ -982,7 +1106,14 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (event.target.closest("#downloadSalesXlsx")) {
-    operation(async()=>{ if (await submitSalesQuery()) await exportSales(model.sales,model.salesFilter.startDate,model.salesFilter.endDate); });
+    operation(async()=>{
+      if (!(await submitSalesQuery())) return;
+      if (!model.sales.length) {
+        showToast("No hay ventas en el periodo seleccionado para exportar.", "warning");
+        return;
+      }
+      await exportSales(model.sales,model.salesFilter.startDate,model.salesFilter.endDate);
+    });
     return;
   }
   if (event.target.closest("#downloadSalesPdf")) {
@@ -1111,26 +1242,11 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (event.target.closest("#clearOrderFilters")) {
+    model.orderSearch = "";
+    model.orderStatusFilter = "";
     document.getElementById("orderSearch").value = "";
     document.getElementById("orderStatusFilter").value = "";
     updateOrderTable();
-    return;
-  }
-  if (event.target.closest("#inventoryFilter")) {
-    const filter = document.getElementById("inventoryFilter");
-    filter.classList.toggle("active");
-    filter.classList.toggle("btn-warning", filter.classList.contains("active"));
-    filter.classList.toggle("btn-outline-secondary", !filter.classList.contains("active"));
-    updateInventoryTable();
-    return;
-  }
-  if (event.target.closest("#showLowStock")) {
-    const filter = document.getElementById("inventoryFilter");
-    if (!filter.classList.contains("active")) {
-      filter.classList.add("active", "btn-warning");
-      filter.classList.remove("btn-outline-secondary");
-    }
-    updateInventoryTable(true);
     return;
   }
   const editProduct = event.target.closest("[data-edit-product]");
@@ -1145,7 +1261,7 @@ document.addEventListener("click", (event) => {
   }
   if (event.target.closest("#reloadShift")) { operation(async()=>{ await refresh(); renderPage(); }); return; }
   if (event.target.closest("#logoutButton")) {
-    if (!busy) { logout(); void db.auth.signOut({scope:"local"}); }
+    if (!busy) { void db.auth.signOut({scope:"local"}).finally(() => logout()); }
   }
 });
 
@@ -1155,12 +1271,19 @@ document.addEventListener("input", (event) => {
     document.getElementById("productMatches").innerHTML = productCards();
   }
   if (event.target.id === "orderSearch") updateOrderTable();
-  if (event.target.id === "inventorySearch") updateInventoryTable();
+  if (event.target.id === "inventorySearch") {
+    model.inventorySearch = event.target.value;
+    updateInventoryTable();
+  }
   if (event.target.id === "menuSearch") {
     model.comanda.search = event.target.value;
     renderMenuProducts();
   }
-  if (event.target.id === "orderCustomer") model.comanda.customer = event.target.value;
+  if (event.target.id === "orderCustomer") {
+    model.comanda.customer = event.target.value;
+    event.target.classList.remove("is-invalid");
+    document.getElementById("comandaError").classList.add("d-none");
+  }
   if (event.target.id === "deliveryAddress") {
     model.comanda.address = event.target.value;
     event.target.classList.remove("is-invalid");
@@ -1193,6 +1316,7 @@ function updateClock() {
 }
 
 document.getElementById("stockIncidentModal").addEventListener("show.bs.modal", () => {
+  clearInlineError(document.getElementById("stockIncidentError"));
   document.getElementById("incidentOrderLabel").textContent = model.currentIncidentOrderId
     ? `Comanda #${model.currentIncidentOrderId}`
     : "Incidencia general de cocina";
@@ -1207,6 +1331,7 @@ function receiptIngredients() {
 }
 
 document.getElementById("purchaseReceiptModal").addEventListener("show.bs.modal", () => {
+  clearInlineError(document.getElementById("purchaseReceiptError"));
   document.getElementById("receiptOrder").innerHTML = '<option value="">Compra directa</option>' +
     model.purchaseOrders.filter(o => o.status === "Pendiente").map(o => `<option>${safe(o.id)}</option>`).join("");
   receiptIngredients();
@@ -1215,34 +1340,66 @@ document.getElementById("receiptOrder").addEventListener("change", receiptIngred
 
 document.getElementById("purchaseReceiptForm").addEventListener("submit", registerPurchaseReceipt);
 document.getElementById("purchaseReceiptModal").addEventListener("hidden.bs.modal", () => {
+  clearInlineError(document.getElementById("purchaseReceiptError"));
   document.getElementById("purchaseReceiptForm").reset();
 });
 
 document.getElementById("stockIncidentForm").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!model.sessionActive || model.currentRole !== "cook") return;
+  const modalError = document.getElementById("stockIncidentError");
+  clearInlineError(modalError);
   const order = model.orders.find((item) => item.id === model.currentIncidentOrderId);
   if (!order || !["Pendiente", "En preparación", "Listo"].includes(order.status)) {
-    showToast("La comanda asociada ya no está activa.", "warning");
+    showInlineError(modalError, "La comanda asociada ya no está activa.");
     return;
   }
   const ingredient = document.getElementById("incidentIngredient").value;
   const level = document.getElementById("incidentLevel").value;
   const detail = document.getElementById("incidentDetail").value.trim();
-  if (!ingredient || !level || !detail) return;
+  if (!ingredient || !level || !detail) {
+    showInlineError(modalError, "Completa el insumo, nivel y detalle de la incidencia.");
+    return;
+  }
   commit("reportar_incidencia",{p_pedido:order.id,p_detalle:[ingredient,level,detail].join(" · ")},()=>{
     bootstrap.Modal.getInstance(document.getElementById("stockIncidentModal")).hide();
-  });
+  }, (err) => showInlineError(modalError, err.message || "No se pudo enviar la alerta."));
 });
 
 document.getElementById("stockIncidentModal").addEventListener("hidden.bs.modal", () => {
   model.currentIncidentOrderId = null;
+  clearInlineError(document.getElementById("stockIncidentError"));
   document.getElementById("stockIncidentForm").reset();
 });
 
+let liveRefreshing = false;
+function shouldPauseAutoRefresh() {
+  return document.visibilityState !== "visible"
+    || busy
+    || liveRefreshing
+    || model.comanda.items.length > 0
+    || Boolean(model.comanda.editingOrderId)
+    || Boolean(document.querySelector(".modal.show, dialog[open], .delivery-incident-form:not(.d-none)"))
+    || Boolean(document.activeElement?.matches("input, textarea, select"));
+}
 updateClock();
 window.setInterval(updateClock, 1000);
-window.setInterval(() => {
-  if (model.sessionActive && model.currentRole === "cook" && ["dashboard", "orders"].includes(model.currentPage)) updateKitchenWaitTimers();
+window.setInterval(async () => {
+  if (!model.sessionActive) return;
+  if (model.currentRole === "cook" && ["dashboard", "orders"].includes(model.currentPage)) updateKitchenWaitTimers();
+  if (shouldPauseAutoRefresh()) return;
+  liveRefreshing = true;
+  try {
+    await refresh();
+    if (model.sessionActive && !busy && !model.comanda.items.length && !model.comanda.editingOrderId
+      && !document.querySelector(".modal.show, dialog[open], .delivery-incident-form:not(.d-none)")
+      && !document.activeElement?.matches("input, textarea, select")) {
+      renderPage();
+    }
+  } catch {
+    // Silencioso en refresco automático de fondo para no interrumpir al usuario
+  } finally {
+    liveRefreshing = false;
+  }
 }, 30000);
 document.body.classList.add("login-mode");

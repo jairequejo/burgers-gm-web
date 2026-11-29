@@ -3,22 +3,17 @@ import { catalog as printedMenu, categories, ORDER_PHONE } from "./catalog.js";
 
 let catalog = printedMenu;
 let menuError = "";
-if (configured && typeof document !== "undefined") {
-  try {
-    // La carta impresa sigue accesible durante la instalación inicial de la migración.
-    catalog = await publicMenu() ?? printedMenu;
-    const positions = new Map(printedMenu.map((item,index)=>[item.id,index]));
-    catalog.sort((a,b)=>(positions.get(a.id) ?? Infinity)-(positions.get(b.id) ?? Infinity));
-  } catch {
-    catalog = [];
-    menuError = "No se pudo cargar la carta. Vuelve a intentar o consulta al local por WhatsApp.";
-  }
-}
-const byId = new Map(catalog.map((item) => [item.id, item]));
+let byId = new Map(catalog.map((item) => [item.id, item]));
 // IDs cambiaron al catálogo de la carta fotografiada: no reutilizar carritos v1.
 const STORAGE_KEY = "burgers-gm-cart-v2";
 const soles = (amount) => Number.isFinite(amount) ? `S/ ${amount.toFixed(2)}` : "Por confirmar";
 const cleanLine = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
+
+export function isValidCustomerName(value) {
+  const name = cleanLine(value);
+  const letters = (name.match(/\p{L}/gu) || []).length;
+  return letters >= 2 && /^[\p{L}\s.'-]+$/u.test(name);
+}
 
 export function sanitizeCart(value) {
   if (!Array.isArray(value)) return [];
@@ -60,7 +55,8 @@ export function formatOrderMessage(cart, details) {
   const address = cleanLine(details.address);
   const pickup = details.method === "pickup";
   const locationUrl = pickup ? "" : mapLink(details.location);
-  if (!name || !/^9\d{8}$/.test(phone) || (!pickup && !address && !locationUrl)) throw new Error("Completa tus datos de entrega.");
+  if (!isValidCustomerName(name)) throw new Error("Ingresa un nombre válido (solo letras y espacios).");
+  if (!/^9\d{8}$/.test(phone) || (!pickup && !address && !locationUrl)) throw new Error("Completa tus datos de entrega.");
   const lines = [
     pickup ? "Solicitud de recojo en el local - Burger's G&M" : "Solicitud de pedido delivery - Burger's G&M",
     "Cliente: " + name,
@@ -94,6 +90,34 @@ export function formatOrderMessage(cart, details) {
 function readCart() {
   try { return sanitizeCart(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]")); }
   catch { return []; }
+}
+
+if (typeof document !== "undefined") {
+  const initialCart = readCart();
+  const initialCount = initialCart.reduce((total, entry) => total + entry.quantity, 0);
+  const initialTotal = cartTotalLabel(initialCart);
+  if (document.getElementById("cartCount")) document.getElementById("cartCount").textContent = initialCount;
+  if (document.getElementById("headerCartCount")) document.getElementById("headerCartCount").textContent = initialCount;
+  if (document.getElementById("mobileCartCount")) document.getElementById("mobileCartCount").textContent = initialCount;
+  if (document.getElementById("mobileCartTotal")) document.getElementById("mobileCartTotal").textContent = initialTotal;
+  if (document.getElementById("mobileCartBar")) {
+    document.getElementById("mobileCartBar").hidden = initialCount === 0;
+    document.getElementById("mobileCartBar").setAttribute("aria-label", `Ver carrito, ${initialCount} ${initialCount === 1 ? "producto" : "productos"}`);
+  }
+}
+
+if (configured && typeof document !== "undefined") {
+  try {
+    // La carta impresa sigue accesible durante la instalación inicial de la migración.
+    catalog = await publicMenu() ?? printedMenu;
+    const positions = new Map(printedMenu.map((item,index)=>[item.id,index]));
+    catalog.sort((a,b)=>(positions.get(a.id) ?? Infinity)-(positions.get(b.id) ?? Infinity));
+    byId = new Map(catalog.map((item) => [item.id, item]));
+  } catch {
+    catalog = [];
+    byId = new Map();
+    menuError = "No se pudo cargar la carta. Vuelve a intentar o consulta al local por WhatsApp.";
+  }
 }
 
 if (typeof document !== "undefined") {
@@ -335,8 +359,9 @@ if (typeof document !== "undefined") {
       card.append(copy, actions);
       grid.append(card);
     }
+    $("resultCount").hidden = Boolean(menuError);
     $("resultCount").textContent = `${visible.length} ${visible.length === 1 ? "producto" : "productos"}`;
-    $("emptyResults").hidden = visible.length !== 0;
+    $("emptyResults").hidden = Boolean(menuError) || visible.length !== 0;
   }
 
   function renderCart() {
@@ -386,13 +411,18 @@ if (typeof document !== "undefined") {
       remove.textContent = "Eliminar";
       remove.dataset.removeId = id;
       remove.setAttribute("aria-label", `Eliminar ${item.name} del carrito`);
-      const photo = document.createElement("img");
-      photo.className = "cart-photo";
-      photo.src = item.image;
-      photo.alt = "";
-      photo.width = 88;
-      photo.height = 88;
-      row.append(photo, name, price, controls, remove);
+      const nodes = [name, price, controls, remove];
+      if (item.image) {
+        const photo = document.createElement("img");
+        photo.className = "cart-photo";
+        photo.src = item.image;
+        photo.alt = "";
+        photo.width = 88;
+        photo.height = 88;
+        photo.addEventListener("error", () => photo.remove(), { once: true });
+        nodes.unshift(photo);
+      }
+      row.append(...nodes);
       cartItems.append(row);
     }
     persist();
@@ -458,6 +488,8 @@ if (typeof document !== "undefined") {
     (nextControl || cartItems.querySelector("button") || $("closeCart")).focus({ preventScroll: true });
   });
   $("clearCart").addEventListener("click", () => { cart = []; renderCart(); $("closeCart").focus(); });
+  $("customerName").addEventListener("input", () => $("customerName").setCustomValidity(""));
+  $("customerPhone").addEventListener("input", () => $("customerPhone").setCustomValidity(""));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const error = $("checkoutError");
@@ -468,6 +500,18 @@ if (typeof document !== "undefined") {
       $("locationStatus").textContent = "Aún estamos buscando tu ubicación. Espera un momento o elige escribir la dirección.";
       $("locateMe").focus();
       return;
+    }
+    const nameInput = $("customerName");
+    if (cleanLine(nameInput.value) && !isValidCustomerName(nameInput.value)) {
+      nameInput.setCustomValidity("Ingresa un nombre válido (solo letras y espacios).");
+    } else {
+      nameInput.setCustomValidity("");
+    }
+    const phoneInput = $("customerPhone");
+    if (!/^9\d{8}$/.test(cleanLine(phoneInput.value))) {
+      phoneInput.setCustomValidity("Ingresa un celular de 9 dígitos que empiece con 9.");
+    } else {
+      phoneInput.setCustomValidity("");
     }
     if (!form.reportValidity()) return;
     try {
@@ -506,6 +550,10 @@ if (typeof document !== "undefined") {
     $("hero-title").textContent="Burger’s G&M";
     $("featureDescription").textContent=menuError || "Consulta la carta disponible del local.";
   }
-  if (menuError) grid.textContent=menuError;
+  if (menuError) {
+    grid.textContent = menuError;
+    $("emptyResults").hidden = true;
+    $("resultCount").hidden = true;
+  }
   if (location.hash === "#carrito") openCart(null);
 }

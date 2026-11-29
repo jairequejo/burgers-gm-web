@@ -6,6 +6,7 @@ export function openProductEditor(product, afterSave) {
   const fields = form.elements;
   const preview = dialog.querySelector("img");
   const status = dialog.querySelector("[role=status]");
+  const opener = document.activeElement;
   let objectUrl, uploadedPath;
   form.reset();
   dialog.querySelector("h2").textContent = product.name;
@@ -25,7 +26,11 @@ export function openProductEditor(product, afterSave) {
     objectUrl = fields.foto.files[0] ? URL.createObjectURL(file) : null;
     preview.src = objectUrl || product.image;
   };
-  dialog.onclose = () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  dialog.onclose = () => {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    const target = opener?.isConnected ? opener : document.querySelector(`[data-edit-product="${CSS.escape(String(product.id))}"]`);
+    target?.focus();
+  };
   dialog.querySelector("[data-close]").onclick = () => dialog.close();
   form.onsubmit = async event => {
     event.preventDefault();

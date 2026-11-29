@@ -50,7 +50,7 @@ const channelLabel = p => p.canal === "delivery" ? "Delivery" : p.canal === "rec
 const clock = new Intl.DateTimeFormat("es-PE",{timeZone:"America/Lima",hour:"2-digit",minute:"2-digit",hour12:false});
 function orderFromRow(p, lines, contact, assigned) {
   const items = lines.map(d => ({ productId:d.producto, name:d.nombre, quantity:d.cantidad, note:d.observacion || "", price:d.precio_unitario }));
-  return {id:p.id, channel:channelLabel(p),status:states[p.estado],createdAt:Date.parse(p.creado_en), time:clock.format(new Date(p.creado_en)),
+  return {id:p.id, channel:channelLabel(p),status:states[p.estado],paid:["completado","entregado"].includes(p.estado),createdAt:Date.parse(p.creado_en), time:clock.format(new Date(p.creado_en)),
     customer:contact?.cliente || "Cliente mostrador",address:contact?.direccion || (contact?.latitud != null ? [contact.latitud,contact.longitud].join(", ") : ""),
     items, product:items.map(i=>i.quantity+"× "+i.name).join(", "), total:items.reduce((sum,i)=>sum+i.quantity*(i.price ?? 0),0),
     assignedDelivery:assigned?.nombre || "", assignedId:assigned?.usuario };
