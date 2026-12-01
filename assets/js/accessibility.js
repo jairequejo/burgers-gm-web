@@ -1,12 +1,12 @@
 (() => {
-  const STORAGE_KEY = "burgers_gm_a11y_v1";
+  const STORAGE_KEY = "burgers_gm_a11y_v2";
 
   const defaultState = {
     open: false,
     largeWidget: false,
     contrast: false,
     highlightLinks: false,
-    textScale: 0, // 0 = normal, 1 = grande, 2 = extra grande
+    textScale: 0, // 0 = normal, 1 = grande (125%), 2 = extra grande (150%)
     textSpacing: false,
     stopAnimations: false,
     hideImages: false,
@@ -14,7 +14,8 @@
     bigCursor: false,
     lineHeight: false,
     alignedText: false,
-    saturation: false
+    saturation: false,
+    pos: null // { left: number, top: number } en píxeles
   };
 
   let state = { ...defaultState };
@@ -40,36 +41,48 @@
     style.textContent = `
       .bgm-a11y-fab {
         position: fixed;
-        left: 16px;
-        bottom: 16px;
-        z-index: 1080;
-        width: 54px;
-        height: 54px;
+        left: 20px;
+        bottom: 92px;
+        z-index: 1085;
+        width: 52px;
+        height: 52px;
         border-radius: 50%;
-        border: 3px solid #1d4ed8;
-        background: #e5e7eb;
-        color: #111827;
-        box-shadow: 0 0 0 4px rgba(147, 197, 253, 0.65), 0 8px 20px rgba(0, 0, 0, 0.22);
+        border: 2px solid rgba(255, 255, 255, 0.9);
+        outline: 3px solid #2563eb;
+        background: linear-gradient(145deg, #ffffff, #e5e7eb);
+        color: #1f2937;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
         display: flex;
         align-items: center;
         justify-content: center;
-        cursor: pointer;
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
       }
       .bgm-a11y-fab:hover {
-        transform: scale(1.04);
+        transform: scale(1.06);
+        box-shadow: 0 12px 28px rgba(37, 99, 235, 0.35);
       }
+      .bgm-a11y-fab.is-dragging {
+        cursor: grabbing;
+        transform: scale(1.08);
+        transition: none;
+      }
+
       .bgm-a11y-panel {
         position: fixed;
-        top: 16px;
-        left: 16px;
-        bottom: 16px;
-        width: 340px;
-        max-width: calc(100vw - 32px);
-        z-index: 1090;
-        background: #f3f4f6;
-        color: #111827;
-        border-radius: 16px;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+        top: 18px;
+        left: 18px;
+        bottom: 18px;
+        width: 348px;
+        max-width: calc(100vw - 36px);
+        z-index: 1095;
+        background: #faf8f5;
+        color: #1f2937;
+        border: 1px solid #e5e7eb;
+        border-radius: 18px;
+        box-shadow: 0 18px 42px rgba(15, 23, 42, 0.26);
         display: none;
         flex-direction: column;
         overflow: hidden;
@@ -80,31 +93,43 @@
       }
       .bgm-a11y-panel.is-large {
         width: 410px;
-        font-size: 1.08rem;
+        font-size: 1.06rem;
       }
       .bgm-a11y-header {
-        background: #e5e7eb;
+        background: #2b1810;
+        color: #fffbeb;
         padding: 14px 16px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        border-bottom: 1px solid #d1d5db;
+        gap: 10px;
       }
       .bgm-a11y-title {
         font-weight: 700;
-        font-size: 0.98rem;
+        font-size: 0.96rem;
         margin: 0;
+        letter-spacing: 0.01em;
+      }
+      .bgm-a11y-subtitle {
+        display: block;
+        font-size: 0.75rem;
+        color: #fcd34d;
+        margin-top: 2px;
       }
       .bgm-a11y-close {
-        width: 34px;
-        height: 34px;
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
-        border: 2px solid #6b7280;
-        background: #d1d5db;
-        color: #111827;
-        font-size: 1.2rem;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        font-size: 1.15rem;
         line-height: 1;
         cursor: pointer;
+        flex-shrink: 0;
+      }
+      .bgm-a11y-close:hover {
+        background: rgba(255, 255, 255, 0.24);
       }
       .bgm-a11y-body {
         padding: 14px;
@@ -116,45 +141,42 @@
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding: 8px 4px 14px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
         font-weight: 600;
-        font-size: 0.92rem;
+        font-size: 0.88rem;
       }
       .bgm-a11y-toggle {
-        width: 48px;
-        height: 26px;
+        width: 46px;
+        height: 25px;
         border-radius: 999px;
         border: none;
-        background: #1e293b;
-        color: #fff;
+        background: #cbd5e1;
         position: relative;
         cursor: pointer;
         flex-shrink: 0;
+        transition: background 0.15s ease;
       }
       .bgm-a11y-toggle::after {
-        content: "×";
+        content: "";
         position: absolute;
         top: 3px;
-        right: 4px;
-        width: 20px;
-        height: 20px;
+        left: 3px;
+        width: 19px;
+        height: 19px;
         border-radius: 50%;
-        background: #fff;
-        color: #1e293b;
-        font-size: 12px;
-        font-weight: 700;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
         transition: transform 0.15s ease;
       }
       .bgm-a11y-toggle[aria-pressed="true"] {
-        background: #1d4ed8;
+        background: #b91c1c;
       }
       .bgm-a11y-toggle[aria-pressed="true"]::after {
-        content: "✓";
-        color: #1d4ed8;
-        transform: translateX(-22px);
+        transform: translateX(21px);
       }
       .bgm-a11y-grid {
         display: grid;
@@ -163,59 +185,61 @@
       }
       .bgm-a11y-tile {
         background: #ffffff;
-        border: 2px solid transparent;
+        border: 1.5px solid #e5e7eb;
         border-radius: 12px;
-        padding: 14px 10px;
-        min-height: 102px;
+        padding: 13px 10px;
+        min-height: 96px;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 8px;
+        gap: 7px;
         text-align: center;
-        color: #111827;
+        color: #1f2937;
         cursor: pointer;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
       }
       .bgm-a11y-tile:hover {
-        border-color: #93c5fd;
+        border-color: #d97706;
+        transform: translateY(-1px);
       }
       .bgm-a11y-tile[aria-pressed="true"] {
-        border-color: #111827;
-        background: #eff6ff;
+        border-color: #b91c1c;
+        background: #fef2f2;
+        color: #7f1d1d;
         font-weight: 700;
       }
       .bgm-a11y-tile-icon {
-        font-size: 1.4rem;
+        font-size: 1.3rem;
         line-height: 1;
         font-weight: 700;
       }
       .bgm-a11y-tile-label {
-        font-size: 0.85rem;
-        line-height: 1.2;
+        font-size: 0.82rem;
+        line-height: 1.25;
       }
       .bgm-a11y-reset {
-        margin-top: 14px;
+        margin-top: 12px;
         width: 100%;
-        border: none;
-        border-radius: 10px;
-        padding: 12px;
-        background: #d1d5db;
-        color: #111827;
+        border: 1px solid #d1d5db;
+        border-radius: 11px;
+        padding: 11px 12px;
+        background: #f3f4f6;
+        color: #1f2937;
         font-weight: 700;
-        font-size: 0.9rem;
+        font-size: 0.85rem;
         cursor: pointer;
       }
       .bgm-a11y-reset:hover {
-        background: #cbd5e1;
+        background: #e5e7eb;
       }
 
-      /* Efectos aplicados a la página (excluyendo el propio widget) */
+      /* Efectos en la página sin alterar el widget */
       html.bgm-a11y-scale-1 { font-size: 112.5%; }
       html.bgm-a11y-scale-2 { font-size: 125%; }
 
       body.bgm-a11y-contrast :not(.bgm-a11y-panel):not(.bgm-a11y-panel *):not(.bgm-a11y-fab):not(.bgm-a11y-fab *) {
-        background-color: #0b0f19 !important;
+        background-color: #090d16 !important;
         color: #f8fafc !important;
         border-color: #facc15 !important;
       }
@@ -264,18 +288,104 @@
   }
 
   const tiles = [
-    { key: "contrast", icon: "◐", label: "Contraste +", isBool: true },
-    { key: "highlightLinks", icon: "🔗", label: "Resaltar enlaces", isBool: true },
-    { key: "textScale", icon: "TT", label: "Agrandar texto", isBool: false },
-    { key: "textSpacing", icon: "↔", label: "Espaciado de texto", isBool: true },
-    { key: "stopAnimations", icon: "⏸", label: "Detener animaciones", isBool: true },
-    { key: "hideImages", icon: "🖼", label: "Ocultar imágenes", isBool: true },
-    { key: "dyslexiaFont", icon: "Df", label: "Apto para dislexia", isBool: true },
-    { key: "bigCursor", icon: "➤", label: "Cursor", isBool: true },
-    { key: "lineHeight", icon: "↕", label: "Altura de la línea", isBool: true },
-    { key: "alignedText", icon: "≡", label: "Texto alineado", isBool: true },
-    { key: "saturation", icon: "💧", label: "Saturación", isBool: true }
+    { key: "contrast", icon: "◐", label: "Contraste +" },
+    { key: "highlightLinks", icon: "🔗", label: "Resaltar enlaces" },
+    { key: "textScale", icon: "TT", label: "Agrandar texto" },
+    { key: "textSpacing", icon: "↔", label: "Espaciado de texto" },
+    { key: "stopAnimations", icon: "⏸", label: "Detener animaciones" },
+    { key: "hideImages", icon: "🖼", label: "Ocultar imágenes" },
+    { key: "dyslexiaFont", icon: "Df", label: "Apto para dislexia" },
+    { key: "bigCursor", icon: "➤", label: "Cursor" },
+    { key: "lineHeight", icon: "↕", label: "Altura de la línea" },
+    { key: "alignedText", icon: "≡", label: "Texto alineado" },
+    { key: "saturation", icon: "💧", label: "Saturación" }
   ];
+
+  function clampPosition(left, top, size = 52) {
+    const pad = 10;
+    const maxLeft = Math.max(pad, window.innerWidth - size - pad);
+    const maxTop = Math.max(pad, window.innerHeight - size - pad);
+    return {
+      left: Math.min(Math.max(pad, left), maxLeft),
+      top: Math.min(Math.max(pad, top), maxTop)
+    };
+  }
+
+  function applyPosition(fab) {
+    if (!fab) return;
+    if (state.pos && typeof state.pos.left === "number" && typeof state.pos.top === "number") {
+      const clamped = clampPosition(state.pos.left, state.pos.top, fab.offsetWidth || 52);
+      fab.style.left = `${clamped.left}px`;
+      fab.style.top = `${clamped.top}px`;
+      fab.style.bottom = "auto";
+    } else {
+      fab.style.left = "20px";
+      fab.style.top = "auto";
+      fab.style.bottom = "92px";
+    }
+  }
+
+  function enableDrag(fab) {
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let originLeft = 0;
+    let originTop = 0;
+
+    fab.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      const rect = fab.getBoundingClientRect();
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      originLeft = rect.left;
+      originTop = rect.top;
+      fab.setPointerCapture(e.pointerId);
+      fab.classList.add("is-dragging");
+    });
+
+    fab.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+        moved = true;
+      }
+      if (!moved) return;
+      const next = clampPosition(originLeft + dx, originTop + dy, fab.offsetWidth || 52);
+      fab.style.left = `${next.left}px`;
+      fab.style.top = `${next.top}px`;
+      fab.style.bottom = "auto";
+    });
+
+    function finishDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      fab.classList.remove("is-dragging");
+      if (fab.hasPointerCapture(e.pointerId)) {
+        fab.releasePointerCapture(e.pointerId);
+      }
+      if (moved) {
+        const rect = fab.getBoundingClientRect();
+        state.pos = clampPosition(rect.left, rect.top, fab.offsetWidth || 52);
+        saveState();
+        fab.dataset.ignoreNextClick = "1";
+      }
+    }
+
+    fab.addEventListener("pointerup", finishDrag);
+    fab.addEventListener("pointercancel", finishDrag);
+
+    window.addEventListener("resize", () => {
+      if (state.pos) {
+        state.pos = clampPosition(state.pos.left, state.pos.top, fab.offsetWidth || 52);
+        saveState();
+        applyPosition(fab);
+      }
+    });
+  }
 
   function buildUI() {
     if (document.getElementById("bgm-a11y-fab")) return;
@@ -284,9 +394,9 @@
     fab.id = "bgm-a11y-fab";
     fab.type = "button";
     fab.className = "bgm-a11y-fab";
-    fab.setAttribute("aria-label", "Abrir menú de accesibilidad (CTRL+U)");
-    fab.title = "Menú de accesibilidad (CTRL+U)";
-    fab.innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M4 8.5h16v2h-5.5V21h-2v-6h-1v6h-2V10.5H4z"/></svg>`;
+    fab.setAttribute("aria-label", "Abrir menú de accesibilidad (arrastrable)");
+    fab.title = "Accesibilidad (arrastra para mover o haz clic)";
+    fab.innerHTML = `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M4 8.5h16v2h-5.5V21h-2v-6h-1v6h-2V10.5H4z"/></svg>`;
 
     const panel = document.createElement("aside");
     panel.id = "bgm-a11y-panel";
@@ -294,7 +404,10 @@
     panel.setAttribute("aria-label", "Menú de accesibilidad");
     panel.innerHTML = `
       <div class="bgm-a11y-header">
-        <h2 class="bgm-a11y-title">Menú De Accesibilidad (CTRL+U)</h2>
+        <div>
+          <h2 class="bgm-a11y-title">Menú de accesibilidad</h2>
+          <span class="bgm-a11y-subtitle">BURGER'S G&amp;M · Arrastra el botón libremente</span>
+        </div>
         <button type="button" class="bgm-a11y-close" id="bgm-a11y-close" aria-label="Cerrar menú">×</button>
       </div>
       <div class="bgm-a11y-body">
@@ -303,7 +416,7 @@
           <button type="button" class="bgm-a11y-toggle" id="bgm-a11y-large-widget" aria-pressed="false" aria-label="Widget de gran tamaño"></button>
         </div>
         <div class="bgm-a11y-grid" id="bgm-a11y-grid"></div>
-        <button type="button" class="bgm-a11y-reset" id="bgm-a11y-reset">↻ Restablecer todas las configuraciones de accesibilidad</button>
+        <button type="button" class="bgm-a11y-reset" id="bgm-a11y-reset">↻ Restablecer todas las configuraciones</button>
       </div>
     `;
 
@@ -318,7 +431,13 @@
       </button>
     `).join("");
 
+    enableDrag(fab);
+
     fab.addEventListener("click", () => {
+      if (fab.dataset.ignoreNextClick === "1") {
+        delete fab.dataset.ignoreNextClick;
+        return;
+      }
       state.open = !state.open;
       applyState();
     });
@@ -349,17 +468,14 @@
 
     panel.querySelector("#bgm-a11y-reset").addEventListener("click", () => {
       const keepOpen = state.open;
-      state = { ...defaultState, open: keepOpen };
+      const keepPos = state.pos;
+      state = { ...defaultState, open: keepOpen, pos: keepPos };
       saveState();
       applyState();
     });
 
     document.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "u") {
-        e.preventDefault();
-        state.open = !state.open;
-        applyState();
-      } else if (e.key === "Escape" && state.open) {
+      if (e.key === "Escape" && state.open) {
         state.open = false;
         applyState();
       }
@@ -373,6 +489,7 @@
     const fab = document.getElementById("bgm-a11y-fab");
     if (!panel || !fab) return;
 
+    applyPosition(fab);
     panel.classList.toggle("is-open", Boolean(state.open));
     panel.classList.toggle("is-large", Boolean(state.largeWidget));
     fab.setAttribute("aria-expanded", String(Boolean(state.open)));
