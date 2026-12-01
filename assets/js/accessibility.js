@@ -1,5 +1,5 @@
 (() => {
-  var STORAGE_KEY = "burgers_gm_a11y_v10";
+  var STORAGE_KEY = "burgers_gm_a11y_v11";
 
   var LEVELS = {
     contrast: [
@@ -40,9 +40,10 @@
     ],
     bigCursor: [
       { label: "Cursor", cssClass: null },
-      { label: "Gran cursor", cssClass: "bgm-a11y-cursor-1" },
-      { label: "Cursor extra grande", cssClass: "bgm-a11y-cursor-2" },
-      { label: "Cursor con guia", cssClass: "bgm-a11y-cursor-3" }
+      { label: "Cursor Grande", cssClass: "bgm-a11y-cursor-1" },
+      { label: "Gran Cursor", cssClass: "bgm-a11y-cursor-2" },
+      { label: "Mascara de lectura", cssClass: "bgm-a11y-cursor-3" },
+      { label: "Guia de Lectura", cssClass: "bgm-a11y-cursor-4" }
     ],
     lineHeight: [
       { label: "Altura de la linea", cssClass: null },
@@ -78,7 +79,6 @@
     { key: "saturation", icon: "SAT" }
   ];
 
-  // Dibujo de accesibilidad con gorro de cocinero agrandado (42x42)
   var CHEF_HAT_SVG =
     '<svg width="42" height="42" viewBox="0 0 36 36" fill="none" aria-hidden="true">' +
     '<path d="M10.2 9.2C10.2 7.2 11.8 5.6 13.8 5.6c.8 0 1.6.3 2.2.8.5-1.2 1.7-2 3.1-2 1.9 0 3.4 1.5 3.4 3.4 0 .6-.1 1.1-.4 1.6 1.3.4 2.2 1.6 2.2 3.1 0 1.6-1.2 2.9-2.8 3.1v.9h-11v-.9c-1.5-.3-2.5-1.6-2.5-3.1 0-1.3.8-2.4 2-2.8v-.4z" fill="#fffbeb" stroke="#291b17" stroke-width="1.4" stroke-linejoin="round"/>' +
@@ -91,6 +91,7 @@
   Object.keys(LEVELS).forEach(function (k) { defaultLevels[k] = 0; });
 
   var state = { open: false, largeWidget: false, levels: Object.assign({}, defaultLevels), pos: null };
+  var lastMouseY = Math.round(window.innerHeight / 2);
 
   try {
     var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
@@ -165,9 +166,12 @@
       "body.bgm-a11y-dyslexia-1 :not(.bgm-a11y-panel):not(.bgm-a11y-panel *):not(.bgm-a11y-fab):not(.bgm-a11y-fab *){font-family:'Comic Sans MS',sans-serif!important}",
       "body.bgm-a11y-dyslexia-2 :not(.bgm-a11y-panel):not(.bgm-a11y-panel *):not(.bgm-a11y-fab):not(.bgm-a11y-fab *){font-family:'Comic Sans MS',sans-serif!important;letter-spacing:.05em!important;line-height:1.75!important}",
       "body.bgm-a11y-cursor-1,body.bgm-a11y-cursor-1 *{cursor:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 24 24'%3E%3Cpath fill='%23291b17' stroke='%23ffffff' stroke-width='1.5' d='M4 2l14 10-6 2 3 7-3 1-3-7-5 4z'/%3E%3C/svg%3E\") 4 2,auto!important}",
-      "body.bgm-a11y-cursor-2,body.bgm-a11y-cursor-2 *{cursor:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 24 24'%3E%3Cpath fill='%23b91c1c' stroke='%23ffffff' stroke-width='1.6' d='M4 2l14 10-6 2 3 7-3 1-3-7-5 4z'/%3E%3C/svg%3E\") 4 2,auto!important}",
-      "body.bgm-a11y-cursor-3,body.bgm-a11y-cursor-3 *{cursor:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 24 24'%3E%3Cpath fill='%23d97706' stroke='%23291b17' stroke-width='1.8' d='M4 2l14 10-6 2 3 7-3 1-3-7-5 4z'/%3E%3C/svg%3E\") 4 2,auto!important}",
-      ".bgm-a11y-guide-bar{position:fixed!important;left:0!important;right:0!important;height:10px;background:rgba(251,191,36,.35);border-top:2px solid #b91c1c;border-bottom:2px solid #b91c1c;pointer-events:none!important;z-index:2147483635!important;display:none}",
+      "body.bgm-a11y-cursor-2,body.bgm-a11y-cursor-2 *{cursor:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 24 24'%3E%3Cpath fill='%23b91c1c' stroke='%23ffffff' stroke-width='1.6' d='M4 2l14 10-6 2 3 7-3 1-3-7-5 4z'/%3E%3C/svg%3E\") 4 2,auto!important}",
+      ".bgm-a11y-mask-top,.bgm-a11y-mask-bottom{position:fixed!important;left:0!important;right:0!important;background:rgba(15,23,42,.52)!important;pointer-events:none!important;z-index:2147483632!important;display:none}",
+      ".bgm-a11y-mask-top.is-visible,.bgm-a11y-mask-bottom.is-visible{display:block!important}",
+      ".bgm-a11y-mask-top{top:0!important;border-bottom:4px solid #1d4ed8!important}",
+      ".bgm-a11y-mask-bottom{bottom:0!important;border-top:4px solid #10b981!important}",
+      ".bgm-a11y-guide-bar{position:fixed!important;left:0!important;right:0!important;height:12px;background:rgba(251,191,36,.38);border-top:2px solid #b91c1c;border-bottom:2px solid #b91c1c;pointer-events:none!important;z-index:2147483635!important;display:none}",
       ".bgm-a11y-guide-bar.is-visible{display:block!important}",
       "body.bgm-a11y-sat-low :not(.bgm-a11y-panel):not(.bgm-a11y-panel *):not(.bgm-a11y-fab):not(.bgm-a11y-fab *){filter:saturate(.75)!important}",
       "body.bgm-a11y-sat-high :not(.bgm-a11y-panel):not(.bgm-a11y-panel *):not(.bgm-a11y-fab):not(.bgm-a11y-fab *){filter:saturate(2.1)!important}",
@@ -176,18 +180,52 @@
     document.head.appendChild(style);
   }
 
-  function ensureGuideBar() {
-    var bar = document.getElementById("bgm-a11y-guide-bar");
-    if (!bar && document.body) {
-      bar = document.createElement("div");
-      bar.id = "bgm-a11y-guide-bar";
-      bar.className = "bgm-a11y-guide-bar";
-      document.body.appendChild(bar);
+  function updateReadingAids(clientY) {
+    if (typeof clientY === "number") lastMouseY = clientY;
+    var maskTop = document.getElementById("bgm-a11y-mask-top");
+    var maskBottom = document.getElementById("bgm-a11y-mask-bottom");
+    var guideBar = document.getElementById("bgm-a11y-guide-bar");
+    var windowHalf = 46;
+    var topHeight = Math.max(0, lastMouseY - windowHalf);
+    var bottomTop = Math.min(window.innerHeight, lastMouseY + windowHalf);
+
+    if (maskTop && maskBottom) {
+      maskTop.style.height = topHeight + "px";
+      maskBottom.style.top = bottomTop + "px";
+      maskBottom.style.height = Math.max(0, window.innerHeight - bottomTop) + "px";
+    }
+    if (guideBar) {
+      guideBar.style.top = (lastMouseY - 6) + "px";
+    }
+  }
+
+  function ensureReadingAids() {
+    if (!document.body) return;
+    if (!document.getElementById("bgm-a11y-mask-top")) {
+      var topEl = document.createElement("div");
+      topEl.id = "bgm-a11y-mask-top";
+      topEl.className = "bgm-a11y-mask-top";
+      document.body.appendChild(topEl);
+    }
+    if (!document.getElementById("bgm-a11y-mask-bottom")) {
+      var bottomEl = document.createElement("div");
+      bottomEl.id = "bgm-a11y-mask-bottom";
+      bottomEl.className = "bgm-a11y-mask-bottom";
+      document.body.appendChild(bottomEl);
+    }
+    if (!document.getElementById("bgm-a11y-guide-bar")) {
+      var guideEl = document.createElement("div");
+      guideEl.id = "bgm-a11y-guide-bar";
+      guideEl.className = "bgm-a11y-guide-bar";
+      document.body.appendChild(guideEl);
+    }
+    if (!document.__bgmA11yMouseBound) {
+      document.__bgmA11yMouseBound = true;
       document.addEventListener("mousemove", function (e) {
-        bar.style.top = (e.clientY - 5) + "px";
+        updateReadingAids(e.clientY);
       });
     }
-    return bar;
+    updateReadingAids(lastMouseY);
   }
 
   function clampPosition(left, top) {
@@ -271,7 +309,7 @@
 
     document.body.appendChild(fab);
     document.body.appendChild(panel);
-    ensureGuideBar();
+    ensureReadingAids();
 
     var grid = panel.querySelector("#bgm-a11y-grid");
     grid.innerHTML = TILES_META.map(function (t) {
@@ -326,9 +364,17 @@
       }
     });
 
-    var guideBar = ensureGuideBar();
+    ensureReadingAids();
+    var cursorLvl = state.levels.bigCursor || 0;
+    var maskTop = document.getElementById("bgm-a11y-mask-top");
+    var maskBottom = document.getElementById("bgm-a11y-mask-bottom");
+    var guideBar = document.getElementById("bgm-a11y-guide-bar");
+    if (maskTop && maskBottom) {
+      maskTop.classList.toggle("is-visible", cursorLvl === 3);
+      maskBottom.classList.toggle("is-visible", cursorLvl === 3);
+    }
     if (guideBar) {
-      guideBar.classList.toggle("is-visible", (state.levels.bigCursor || 0) === 3);
+      guideBar.classList.toggle("is-visible", cursorLvl === 4);
     }
 
     var tiles = panel.querySelectorAll("[data-a11y-key]");
