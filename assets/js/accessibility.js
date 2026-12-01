@@ -1,5 +1,5 @@
 (() => {
-  var STORAGE_KEY = "burgers_gm_a11y_v8";
+  var STORAGE_KEY = "burgers_gm_a11y_v9";
 
   var LEVELS = {
     contrast: [
@@ -78,25 +78,12 @@
     { key: "saturation", icon: "SAT" }
   ];
 
-  var CHEF_HAT_SVG =
-    '<svg width="30" height="30" viewBox="0 0 30 30" fill="none">' +
-    '<path d="M9.5 8.2C9.5 6.7 10.7 5.5 12.2 5.5c.6 0 1.2.2 1.7.6.4-.9 1.4-1.6 2.5-1.6 1.5 0 2.7 1.2 2.7 2.7 0 .4-.1.8-.3 1.2 1 .3 1.7 1.2 1.7 2.4 0 1.2-.9 2.2-2.1 2.4v.7H10v-.7C8.8 12.6 8 11.6 8 10.4c0-1 .6-1.8 1.5-2.2z" fill="#fffbeb" stroke="#291b17" stroke-width="1.2"/>' +
-    '<rect x="10.4" y="12.8" width="8.2" height="1.8" rx="0.8" fill="#dc2626"/>' +
-    '<circle cx="14.5" cy="17" r="1.8" fill="#fbbf24"/>' +
-    '<path d="M7.2 19.8h14.6v1.9h-5.6v6.5h-1.9v-4.3h-.8v4.3h-1.9v-6.5H7.2z" fill="#fffbeb"/>' +
-    "</svg>";
+  var CHEF_HAT_SVG = '<svg width="30" height="30" viewBox="0 0 30 30" fill="none"><path d="M9.5 8.2C9.5 6.7 10.7 5.5 12.2 5.5c.6 0 1.2.2 1.7.6.4-.9 1.4-1.6 2.5-1.6 1.5 0 2.7 1.2 2.7 2.7 0 .4-.1.8-.3 1.2 1 .3 1.7 1.2 1.7 2.4 0 1.2-.9 2.2-2.1 2.4v.7H10v-.7C8.8 12.6 8 11.6 8 10.4c0-1 .6-1.8 1.5-2.2z" fill="#fffbeb" stroke="#291b17" stroke-width="1.2"/><rect x="10.4" y="12.8" width="8.2" height="1.8" rx="0.8" fill="#dc2626"/><circle cx="14.5" cy="17" r="1.8" fill="#fbbf24"/><path d="M7.2 19.8h14.6v1.9h-5.6v6.5h-1.9v-4.3h-.8v4.3h-1.9v-6.5H7.2z" fill="#fffbeb"/></svg>';
 
   var defaultLevels = {};
-  Object.keys(LEVELS).forEach(function (k) {
-    defaultLevels[k] = 0;
-  });
+  Object.keys(LEVELS).forEach(function (k) { defaultLevels[k] = 0; });
 
-  var state = {
-    open: false,
-    largeWidget: false,
-    levels: Object.assign({}, defaultLevels),
-    pos: null
-  };
+  var state = { open: false, largeWidget: false, levels: Object.assign({}, defaultLevels), pos: null };
 
   try {
     var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
@@ -104,23 +91,14 @@
     state.pos = saved.pos || null;
     if (saved.levels && typeof saved.levels === "object") {
       Object.keys(defaultLevels).forEach(function (k) {
-        if (typeof saved.levels[k] === "number") {
-          state.levels[k] = saved.levels[k];
-        }
+        if (typeof saved.levels[k] === "number") state.levels[k] = saved.levels[k];
       });
     }
   } catch (_) {}
 
   function saveState() {
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          largeWidget: state.largeWidget,
-          levels: state.levels,
-          pos: state.pos
-        })
-      );
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ largeWidget: state.largeWidget, levels: state.levels, pos: state.pos }));
     } catch (_) {}
   }
 
@@ -186,8 +164,7 @@
   }
 
   function clampPosition(left, top) {
-    var pad = 10;
-    var size = 58;
+    var pad = 10, size = 58;
     return {
       left: Math.min(Math.max(pad, left), Math.max(pad, window.innerWidth - size - pad)),
       top: Math.min(Math.max(pad, top), Math.max(pad, window.innerHeight - size - pad))
@@ -213,30 +190,22 @@
     fab.addEventListener("pointerdown", function (e) {
       if (e.button !== 0 && e.pointerType === "mouse") return;
       var r = fab.getBoundingClientRect();
-      dragging = true;
-      moved = false;
-      startX = e.clientX;
-      startY = e.clientY;
-      originLeft = r.left;
-      originTop = r.top;
+      dragging = true; moved = false; startX = e.clientX; startY = e.clientY;
+      originLeft = r.left; originTop = r.top;
       fab.setPointerCapture(e.pointerId);
       fab.classList.add("is-dragging");
     });
     fab.addEventListener("pointermove", function (e) {
       if (!dragging) return;
-      var dx = e.clientX - startX;
-      var dy = e.clientY - startY;
+      var dx = e.clientX - startX, dy = e.clientY - startY;
       if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
       if (!moved) return;
       var next = clampPosition(originLeft + dx, originTop + dy);
-      fab.style.left = next.left + "px";
-      fab.style.top = next.top + "px";
-      fab.style.bottom = "auto";
+      fab.style.left = next.left + "px"; fab.style.top = next.top + "px"; fab.style.bottom = "auto";
     });
     function finish(e) {
       if (!dragging) return;
-      dragging = false;
-      fab.classList.remove("is-dragging");
+      dragging = false; fab.classList.remove("is-dragging");
       if (fab.hasPointerCapture(e.pointerId)) fab.releasePointerCapture(e.pointerId);
       if (moved) {
         var r = fab.getBoundingClientRect();
@@ -250,8 +219,7 @@
   }
 
   function buildUI() {
-    if (!document.body) return;
-    if (document.getElementById("bgm-a11y-fab")) return;
+    if (!document.body || document.getElementById("bgm-a11y-fab")) return;
 
     var fab = document.createElement("button");
     fab.id = "bgm-a11y-fab";
@@ -281,81 +249,45 @@
     grid.innerHTML = TILES_META.map(function (t) {
       var stepsCount = LEVELS[t.key].length - 1;
       var bars = "";
-      for (var i = 1; i <= stepsCount; i++) {
-        bars += '<span class="bgm-a11y-step" data-step-index="' + i + '"></span>';
-      }
-      return (
-        '<button type="button" class="bgm-a11y-tile" data-a11y-key="' + t.key + '" aria-pressed="false">' +
-        '<span class="bgm-a11y-check">v</span>' +
-        '<span class="bgm-a11y-tile-icon">' + t.icon + "</span>" +
-        '<span class="bgm-a11y-tile-label">' + LEVELS[t.key][0].label + "</span>" +
-        '<span class="bgm-a11y-steps" style="grid-template-columns:repeat(' + stepsCount + ',minmax(0,1fr));">' + bars + "</span>" +
-        "</button>"
-      );
+      for (var i = 1; i <= stepsCount; i++) bars += '<span class="bgm-a11y-step" data-step-index="' + i + '"></span>';
+      return '<button type="button" class="bgm-a11y-tile" data-a11y-key="' + t.key + '" aria-pressed="false"><span class="bgm-a11y-check">v</span><span class="bgm-a11y-tile-icon">' + t.icon + '</span><span class="bgm-a11y-tile-label">' + LEVELS[t.key][0].label + '</span><span class="bgm-a11y-steps" style="grid-template-columns:repeat(' + stepsCount + ',minmax(0,1fr));">' + bars + "</span></button>";
     }).join("");
 
     enableDrag(fab);
 
     fab.addEventListener("click", function () {
-      if (fab.dataset.ignoreNextClick === "1") {
-        delete fab.dataset.ignoreNextClick;
-        return;
-      }
+      if (fab.dataset.ignoreNextClick === "1") { delete fab.dataset.ignoreNextClick; return; }
       state.open = !state.open;
       applyState();
     });
-
-    panel.querySelector("#bgm-a11y-close").addEventListener("click", function () {
-      state.open = false;
-      applyState();
-    });
-
-    panel.querySelector("#bgm-a11y-large-widget").addEventListener("click", function () {
-      state.largeWidget = !state.largeWidget;
-      saveState();
-      applyState();
-    });
-
+    panel.querySelector("#bgm-a11y-close").addEventListener("click", function () { state.open = false; applyState(); });
+    panel.querySelector("#bgm-a11y-large-widget").addEventListener("click", function () { state.largeWidget = !state.largeWidget; saveState(); applyState(); });
     grid.addEventListener("click", function (e) {
       var btn = e.target.closest("[data-a11y-key]");
       if (!btn) return;
       var key = btn.getAttribute("data-a11y-key");
       state.levels[key] = ((state.levels[key] || 0) + 1) % LEVELS[key].length;
-      saveState();
-      applyState();
+      saveState(); applyState();
     });
-
     panel.querySelector("#bgm-a11y-reset").addEventListener("click", function () {
       state.levels = Object.assign({}, defaultLevels);
-      saveState();
-      applyState();
+      saveState(); applyState();
     });
   }
 
   function applyState() {
-    var html = document.documentElement;
-    var body = document.body;
-    var panel = document.getElementById("bgm-a11y-panel");
-    var fab = document.getElementById("bgm-a11y-fab");
+    var html = document.documentElement, body = document.body;
+    var panel = document.getElementById("bgm-a11y-panel"), fab = document.getElementById("bgm-a11y-fab");
     if (!panel || !fab || !body) return;
-
     applyPosition(fab);
     panel.classList.toggle("is-open", Boolean(state.open));
     panel.classList.toggle("is-large", Boolean(state.largeWidget));
-
     var largeBtn = document.getElementById("bgm-a11y-large-widget");
     if (largeBtn) largeBtn.setAttribute("aria-pressed", String(Boolean(state.largeWidget)));
 
     var allClasses = [];
-    Object.keys(LEVELS).forEach(function (k) {
-      LEVELS[k].forEach(function (s) {
-        if (s.cssClass) allClasses.push(s.cssClass);
-      });
-    });
-    allClasses.forEach(function (cls) {
-      html.classList.remove(cls);
-      body.classList.remove(cls);
-    });
+    Object.keys(LEVELS).forEach(function (k) { LEVELS[k].forEach(function (s) { if (s.cssClass) allClasses.push(s.cssClass); }); });
+    allClasses.forEach(function (cls) { html.classList.remove(cls); body.classList.remove(cls); });
 
     Object.keys(LEVELS).forEach(function (key) {
       var lvl = state.levels[key] || 0;
@@ -368,37 +300,20 @@
 
     var tiles = panel.querySelectorAll("[data-a11y-key]");
     for (var i = 0; i < tiles.length; i++) {
-      var btn = tiles[i];
-      var key = btn.getAttribute("data-a11y-key");
-      var lvl = state.levels[key] || 0;
+      var btn = tiles[i], key = btn.getAttribute("data-a11y-key"), lvl = state.levels[key] || 0;
       var stepObj = LEVELS[key][lvl] || LEVELS[key][0];
       btn.classList.toggle("is-active", lvl > 0);
       btn.setAttribute("aria-pressed", String(lvl > 0));
       var labelEl = btn.querySelector(".bgm-a11y-tile-label");
       if (labelEl) labelEl.textContent = stepObj.label;
       var bars = btn.querySelectorAll(".bgm-a11y-step");
-      for (var b = 0; b < bars.length; b++) {
-        var idx = Number(bars[b].getAttribute("data-step-index"));
-        bars[b].classList.toggle("is-filled", idx <= lvl);
-      }
+      for (var b = 0; b < bars.length; b++) bars[b].classList.toggle("is-filled", Number(bars[b].getAttribute("data-step-index")) <= lvl);
     }
   }
 
-  function init() {
-    injectStyles();
-    buildUI();
-    applyState();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  function init() { injectStyles(); buildUI(); applyState(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
   window.addEventListener("load", init);
-  setInterval(function () {
-    if (!document.getElementById("bgm-a11y-fab")) {
-      init();
-    }
-  }, 1500);
+  setInterval(function () { if (!document.getElementById("bgm-a11y-fab")) init(); }, 1500);
 })();
