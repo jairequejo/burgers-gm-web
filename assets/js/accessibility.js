@@ -1,7 +1,6 @@
 (() => {
-  const STORAGE_KEY = "burgers_gm_a11y_v5";
+  const STORAGE_KEY = "burgers_gm_a11y_v6";
 
-  // Niveles escalables de cada función (0 = apagado, 1..max = pasos activos)
   const LEVELS = {
     contrast: [
       { label: "Contraste +", cssClass: null },
@@ -79,16 +78,6 @@
     { key: "saturation", icon: "💧" }
   ];
 
-  // Silueta de accesibilidad con gorro de cocinero (chef hat)
-  const CHEF_ACCESSIBILITY_ICON = `
-    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <path d="M9.2 8.2c0-1.9 1.5-3.2 3.3-3.2.5 0 1 .1 1.5.3.4-.8 1.3-1.3 2.3-1.3 1.5 0 2.7 1.2 2.7 2.7 0 .4-.1.8-.2 1.1 1 .3 1.7 1.2 1.7 2.3 0 1.2-.9 2.2-2.1 2.4v.6H9.8v-.6c-.9-.2-1.6-1-1.6-2 0-.9.6-1.7 1-2z" fill="#ffffff" stroke="#291b17" stroke-width="1.3" stroke-linejoin="round"/>
-      <rect x="10.2" y="12.2" width="7.6" height="1.8" rx="0.7" fill="#b91c1c"/>
-      <circle cx="14" cy="16.2" r="1.7" fill="#291b17"/>
-      <path d="M6.8 18.8h14.4v1.8h-5.6v6.2h-1.8v-4.2h-.8v4.2h-1.8v-6.2H6.8z" fill="#291b17"/>
-    </svg>
-  `;
-
   const defaultLevels = Object.fromEntries(
     Object.keys(LEVELS).map((k) => [k, 0])
   );
@@ -128,24 +117,26 @@
     style.id = "bgm-a11y-styles";
     style.textContent = `
       .bgm-a11y-fab {
-        position: fixed;
+        position: fixed !important;
         left: 20px;
         bottom: 92px;
-        z-index: 1085;
-        width: 54px;
-        height: 54px;
+        z-index: 2147483640 !important;
+        width: 56px;
+        height: 56px;
         border-radius: 50%;
         border: 2px solid #fbbf24;
         outline: 3px solid #b91c1c;
         background: linear-gradient(155deg, #3a2219, #24140e);
         color: #fffbeb;
         box-shadow: 0 10px 24px rgba(41, 27, 23, 0.38);
-        display: flex;
+        display: flex !important;
         align-items: center;
         justify-content: center;
         cursor: grab;
         user-select: none;
         touch-action: none;
+        opacity: 1 !important;
+        visibility: visible !important;
         transition: transform 0.16s ease, box-shadow 0.16s ease;
       }
       .bgm-a11y-fab:hover {
@@ -157,15 +148,36 @@
         transform: scale(1.08);
         transition: none;
       }
+      .bgm-a11y-fab-inner {
+        position: relative;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+      }
+      .bgm-a11y-chef-hat {
+        font-size: 13px;
+        line-height: 1;
+        margin-bottom: -3px;
+        filter: drop-shadow(0 1px 1px rgba(0,0,0,0.4));
+      }
+      .bgm-a11y-person-icon {
+        font-size: 18px;
+        line-height: 1;
+        color: #fffbeb;
+      }
 
       .bgm-a11y-panel {
-        position: fixed;
+        position: fixed !important;
         top: 18px;
         left: 18px;
         bottom: 18px;
         width: 356px;
         max-width: calc(100vw - 36px);
-        z-index: 1095;
+        z-index: 2147483645 !important;
         background: #f8f1e5;
         color: #291b17;
         border: 1.5px solid #e6d6c1;
@@ -177,7 +189,7 @@
         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       }
       .bgm-a11y-panel.is-open {
-        display: flex;
+        display: flex !important;
       }
       .bgm-a11y-panel.is-large {
         width: 420px;
@@ -505,7 +517,7 @@
     document.head.appendChild(style);
   }
 
-  function clampPosition(left, top, size = 54) {
+  function clampPosition(left, top, size = 56) {
     const pad = 10;
     const maxLeft = Math.max(pad, window.innerWidth - size - pad);
     const maxTop = Math.max(pad, window.innerHeight - size - pad);
@@ -518,9 +530,8 @@
   function applyPosition(fab) {
     if (!fab) return;
     if (state.pos && typeof state.pos.left === "number" && typeof state.pos.top === "number") {
-      const clamped = clampPosition(state.pos.left, state.pos.top, fab.offsetWidth || 54);
-      fab.style.left = `${clamped.left}px`;
-      fab.style.top = `${clamped.top}px`;
+      const clamped = clampPosition(state.pos.left, state.pos.top, fab.offsetWidth || 56);
+      fab.style.left = `${clamped.left}px`; fab.style.top = `${clamped.top}px`;
       fab.style.bottom = "auto";
     } else {
       fab.style.left = "20px";
@@ -543,4 +554,85 @@
       dragging = true;
       moved = false;
       startX = e.clientX;
-      startY = e
+      startY = e.clientY;
+      originLeft = rect.left;
+      originTop = rect.top;
+      fab.setPointerCapture(e.pointerId);
+      fab.classList.add("is-dragging");
+    });
+
+    fab.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+        moved = true;
+      }
+      if (!moved) return;
+      const next = clampPosition(originLeft + dx, originTop + dy, fab.offsetWidth || 56);
+      fab.style.left = `${next.left}px`; fab.style.top = `${next.top}px`;
+      fab.style.bottom = "auto";
+    });
+
+    function finishDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      fab.classList.remove("is-dragging");
+      if (fab.hasPointerCapture(e.pointerId)) {
+        fab.releasePointerCapture(e.pointerId);
+      }
+      if (moved) {
+        const rect = fab.getBoundingClientRect();
+        state.pos = clampPosition(rect.left, rect.top, fab.offsetWidth || 56);
+        saveState();
+        fab.dataset.ignoreNextClick = "1";
+      }
+    }
+
+    fab.addEventListener("pointerup", finishDrag);
+    fab.addEventListener("pointercancel", finishDrag);
+
+    window.addEventListener("resize", () => {
+      if (state.pos) {
+        state.pos = clampPosition(state.pos.left, state.pos.top, fab.offsetWidth || 56);
+        saveState();
+        applyPosition(fab);
+      }
+    });
+  }
+
+  function buildUI() {
+    if (document.getElementById("bgm-a11y-fab")) return;
+
+    const fab = document.createElement("button");
+    fab.id = "bgm-a11y-fab";
+    fab.type = "button";
+    fab.className = "bgm-a11y-fab";
+    fab.setAttribute("aria-label", "Abrir menú de accesibilidad");
+    fab.title = "Accesibilidad BURGER'S G&M (arrastra o haz clic)";
+    fab.innerHTML = `
+      <span class="bgm-a11y-fab-inner" aria-hidden="true">
+        <span class="bgm-a11y-chef-hat">👨‍🍳</span>
+        <span class="bgm-a11y-person-icon">♿</span>
+      </span>
+    `;
+
+    const panel = document.createElement("aside");
+    panel.id = "bgm-a11y-panel";
+    panel.className = "bgm-a11y-panel";
+    panel.setAttribute("aria-label", "Menú de accesibilidad");
+    panel.innerHTML = `
+      <div class="bgm-a11y-header">
+        <div>
+          <h2 class="bgm-a11y-title">Menú de accesibilidad</h2>
+          <span class="bgm-a11y-subtitle">BURGER'S G&amp;M · Niveles escalables</span>
+        </div>
+        <button type="button" class="bgm-a11y-close" id="bgm-a11y-close" aria-label="Cerrar menú">×</button>
+      </div>
+      <div class="bgm-a11y-body">
+        <div class="bgm-a11y-switch-row">
+          <span>Widget de gran tamaño</span>
+          <button type="button" class="bgm-a11y-toggle" id="bgm-a11y-large-widget" aria-pressed="false" aria-label="Widget de gran tamaño"></button>
+        </div>
+        <div class="bgm-a11y-grid" id="bgm-a11y-grid"></div>
+        <button
