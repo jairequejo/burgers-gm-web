@@ -124,7 +124,7 @@
       ".bgm-a11y-header{background:linear-gradient(135deg,#291b17,#3d241c);color:#fffbeb;padding:14px 16px;border-bottom:2px solid #b91c1c;display:flex;align-items:center;justify-content:space-between;gap:10px}",
       ".bgm-a11y-title{font-weight:700;font-size:.96rem;margin:0;color:#fffbeb}",
       ".bgm-a11y-subtitle{display:block;font-size:.75rem;color:#fbbf24;margin-top:2px;font-weight:600}",
-      ".bgm-a11y-close{width:32px;height:32px;border-radius:50%;border:1px solid rgba(251,191,36,.45);background:#b91c1c;color:#fffbeb;font-size:1.1rem;cursor:pointer}",
+      ".bgm-a11y-close{width:34px;height:34px;border-radius:50%;border:1px solid rgba(251,191,36,.45);background:#b91c1c;color:#fffbeb;font-size:1.35rem;font-weight:700;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer}",
       ".bgm-a11y-body{padding:14px;overflow-y:auto;flex:1}",
       ".bgm-a11y-switch-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:12px;background:#fffdf9;border:1px solid #e6d6c1;border-radius:12px;font-weight:600;font-size:.88rem;color:#291b17}",
       ".bgm-a11y-toggle{width:46px;height:25px;border-radius:999px;border:none;background:#d6c5b0;position:relative;cursor:pointer}",
@@ -304,7 +304,7 @@
       '<div class="bgm-a11y-body">' +
       '<div class="bgm-a11y-switch-row"><span>Widget de gran tamano</span><button type="button" class="bgm-a11y-toggle" id="bgm-a11y-large-widget" aria-pressed="false"></button></div>' +
       '<div class="bgm-a11y-grid" id="bgm-a11y-grid"></div>' +
-      '<button type="button" class="bgm-a11y-reset" id="bgm-a11y-reset">Restablecer configuraciones</button>' +
+      '<button type="button" class="bgm-a11y-close" id="bgm-a11y-close" aria-label="Cerrar menu">&times;</button>' +
       "</div>";
 
     document.body.appendChild(fab);
