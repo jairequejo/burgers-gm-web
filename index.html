@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="assets/css/menu.css">
   <script type="module" src="assets/js/menu.js"></script>
   <script type="module" src="assets/js/local-gallery.js"></script>
+  <script defer src="assets/js/menu-install.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#carta">Ir a la carta</a>
@@ -41,6 +42,17 @@
       </nav>
     </div>
   </header>
+
+  <aside class="install-banner" id="menuInstall" aria-label="Instalación de la app" hidden>
+    <div class="install-banner-inner">
+      <div class="install-banner-copy">
+        <strong>Instala la app de Burger’s G&amp;M</strong>
+        <p id="menuInstallHelp" role="status" hidden></p>
+      </div>
+      <button class="install-banner-action" id="menuInstallAction" type="button" aria-controls="menuInstallHelp" aria-expanded="false">Instalar</button>
+      <button class="install-banner-close" id="menuInstallClose" type="button" aria-label="Cerrar aviso de instalación">×</button>
+    </div>
+  </aside>
 
   <main>
     <section class="hero" id="inicio" aria-labelledby="hero-title">
