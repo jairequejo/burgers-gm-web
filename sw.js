@@ -1,4 +1,4 @@
-const CACHE_NAME = "burgers-gm-v3";
+const CACHE_NAME = "burgers-gm-menu-install-v1";
 const stations = ["gerencia", "mesas", "cocina", "reparto"];
 
 const PRECACHE_URLS = [
@@ -15,6 +15,7 @@ const PRECACHE_URLS = [
   "./assets/css/menu.css",
   "./assets/css/panel.css",
   "./assets/js/menu.js",
+  "./assets/js/menu-install.js",
   "./assets/js/local-gallery.js",
   "./assets/js/panel.js",
   "./assets/js/database.js",
