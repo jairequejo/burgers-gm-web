@@ -18,6 +18,26 @@ function incidentKey(incident) {
   return `${incident?.orderId || ""}::${incident?.createdAt || ""}::${incident?.detail || ""}`;
 }
 
+function formatTableLabel(entry) {
+  if (entry?.mesa_label) return entry.mesa_label;
+  if (entry?.mesa != null) return `Mesa ${String(entry.mesa).padStart(2, "0")}`;
+  return "Mesa";
+}
+
+function formatTableRequestMessage(req) {
+  const parts = [];
+  if (req?.cliente) parts.push(req.cliente);
+  if (Array.isArray(req?.items) && req.items.length) {
+    const summary = req.items
+      .slice(0, 3)
+      .map((i) => `${Number(i.cantidad || i.quantity || 1)}× ${i.nombre || i.name || i.producto || "Producto"}`)
+      .join(", ");
+    parts.push(req.items.length > 3 ? `${summary}…` : summary);
+  }
+  if (req?.total != null) parts.push(`S/ ${Number(req.total).toFixed(2)}`);
+  return parts.join(" · ") || "Nuevo pedido desde QR";
+}
+
 function previousSnapshotTime(previous, now) {
   const candidate = Number(previous?.checkedAt ?? previous?.savedAt ?? previous?.timestamp ?? previous?.now);
   return Number.isFinite(candidate) ? candidate : now - 60000;
@@ -62,6 +82,14 @@ export function detectShiftEvents(previous, current, role, now = Date.now(), wai
   const currInventory = Array.isArray(current.inventory) ? current.inventory : [];
   const prevInventoryMap = new Map(prevInventory.map((item) => [item.id ?? item.name, item]));
 
+  const prevTableRequests = Array.isArray(previous.tableRequests) ? previous.tableRequests : [];
+  const currTableRequests = Array.isArray(current.tableRequests) ? current.tableRequests : [];
+  const prevTableRequestIds = new Set(prevTableRequests.map((req) => req.id));
+
+  const prevTableCalls = Array.isArray(previous.tableCalls) ? previous.tableCalls : [];
+  const currTableCalls = Array.isArray(current.tableCalls) ? current.tableCalls : [];
+  const prevTableCallIds = new Set(prevTableCalls.map((call) => call.id));
+
   const events = [];
 
   if (normalizedRole === "cook") {
@@ -71,7 +99,7 @@ export function detectShiftEvents(previous, current, role, now = Date.now(), wai
       if (!prevOrder && order.status === "Pendiente") {
         events.push({
           id: `order-new:${order.id}`,
-          kind: "order",
+          kind: "urgent_kitchen_order",
           title: `Nuevo pedido ${code}`,
           message: `${order.channel || "Local"} · ${order.product || "Nueva comanda"}`,
           orderId: order.id,
@@ -118,6 +146,28 @@ export function detectShiftEvents(previous, current, role, now = Date.now(), wai
           createdAt: incident.createdAt || now
         });
       }
+    }
+    for (const req of currTableRequests) {
+      if (req.estado !== "esperando_mesero" || prevTableRequestIds.has(req.id)) continue;
+      events.push({
+        id: `urgent-table-order:${req.id}`,
+        kind: "urgent_table_order",
+        title: `Pedido QR ${formatTableLabel(req)}`,
+        message: formatTableRequestMessage(req),
+        orderId: req.id,
+        createdAt: req.creado_en ? Date.parse(req.creado_en) : now
+      });
+    }
+    for (const call of currTableCalls) {
+      if (call.estado !== "pendiente" || prevTableCallIds.has(call.id)) continue;
+      events.push({
+        id: `urgent-table-call:${call.id}`,
+        kind: "urgent_table_call",
+        title: `Llamado de ${formatTableLabel(call)}`,
+        message: call.motivo || "Atención en mesa",
+        orderId: null,
+        createdAt: call.creado_en ? Date.parse(call.creado_en) : now
+      });
     }
   } else if (normalizedRole === "delivery") {
     for (const order of currOrders) {
@@ -223,6 +273,28 @@ export function detectShiftEvents(previous, current, role, now = Date.now(), wai
         });
       }
     }
+    for (const req of currTableRequests) {
+      if (req.estado !== "esperando_mesero" || prevTableRequestIds.has(req.id)) continue;
+      events.push({
+        id: `urgent-table-order:${req.id}`,
+        kind: "urgent_table_order",
+        title: `Pedido QR ${formatTableLabel(req)}`,
+        message: formatTableRequestMessage(req),
+        orderId: req.id,
+        createdAt: req.creado_en ? Date.parse(req.creado_en) : now
+      });
+    }
+    for (const call of currTableCalls) {
+      if (call.estado !== "pendiente" || prevTableCallIds.has(call.id)) continue;
+      events.push({
+        id: `urgent-table-call:${call.id}`,
+        kind: "urgent_table_call",
+        title: `Llamado de ${formatTableLabel(call)}`,
+        message: call.motivo || "Atención en mesa",
+        orderId: null,
+        createdAt: call.creado_en ? Date.parse(call.creado_en) : now
+      });
+    }
   }
 
   return events;
@@ -253,17 +325,39 @@ function currentBrowserPermission() {
 const TONE_PATTERNS = {
   order: [587.33, 783.99],
   ready: [523.25, 659.25, 783.99],
-  warning: [440, 349.23]
+  warning: [440, 349.23],
+  urgent_table_order: [1318.51, 1567.98],
+  urgent_table_call: [1174.66, 1567.98],
+  urgent_kitchen_order: [1046.5, 1318.51],
+  alarm: [1318.51, 1567.98]
 };
 
+function isUrgentKind(kind) {
+  return kind === "alarm" || String(kind || "").startsWith("urgent_");
+}
+
+function parseSignatureTokens(signature) {
+  return String(signature || "")
+    .split("|")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 /**
- * Manages the in-memory notification tray, audio alerts, vibration and browser notifications.
+ * Manages the in-memory notification tray, audio alerts, persistent bell alarm, vibration and browser notifications.
  */
-export function createNotificationManager({ onChange } = {}) {
+export function createNotificationManager({ onChange, alarmIntervalMs = 5000 } = {}) {
   let items = [];
   const seenIds = new Set();
   let soundEnabled = readSoundPreference();
   let audioContext = null;
+
+  let alarmActive = false;
+  let alarmKind = "urgent_table_order";
+  let alarmSignature = "";
+  let fallbackSilenced = false;
+  const silencedTokens = new Set();
+  let alarmTimer = null;
 
   function ensureAudioContext() {
     if (audioContext) return audioContext;
@@ -306,15 +400,18 @@ export function createNotificationManager({ onChange } = {}) {
       }
       const notes = TONE_PATTERNS[kind] || TONE_PATTERNS.order;
       const start = ctx.currentTime || 0;
+      const bellMode = isUrgentKind(kind);
+
       notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        const t0 = start + idx * 0.13;
-        const duration = kind === "warning" ? 0.14 : 0.11;
-        osc.type = kind === "warning" ? "triangle" : "sine";
+        const t0 = start + idx * (bellMode ? 0.16 : 0.13);
+        const duration = bellMode ? 0.22 : kind === "warning" ? 0.14 : 0.11;
+        const peakGain = bellMode ? 0.12 : 0.08;
+        osc.type = bellMode ? "triangle" : kind === "warning" ? "triangle" : "sine";
         osc.frequency.setValueAtTime(freq, t0);
         gain.gain.setValueAtTime(0.001, t0);
-        gain.gain.exponentialRampToValueAtTime(0.08, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(peakGain, t0 + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -327,12 +424,54 @@ export function createNotificationManager({ onChange } = {}) {
     }
   }
 
+  function isAlarmSilenced() {
+    if (!alarmActive) return false;
+    const tokens = parseSignatureTokens(alarmSignature);
+    if (!tokens.length) return fallbackSilenced;
+    return tokens.every((token) => silencedTokens.has(token));
+  }
+
+  function stopAlarmTimer() {
+    if (alarmTimer) {
+      clearInterval(alarmTimer);
+      alarmTimer = null;
+    }
+  }
+
+  function pulseAlarm() {
+    if (!alarmActive || isAlarmSilenced() || !soundEnabled) return;
+    playTone(alarmKind || "alarm");
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        navigator.vibrate([250, 100, 250]);
+      }
+    } catch {}
+  }
+
+  function syncAlarmTimer({ ringImmediately = false } = {}) {
+    if (!alarmActive || isAlarmSilenced() || !soundEnabled) {
+      stopAlarmTimer();
+      return;
+    }
+    if (ringImmediately) {
+      pulseAlarm();
+    }
+    if (!alarmTimer) {
+      alarmTimer = setInterval(pulseAlarm, Math.max(500, Number(alarmIntervalMs) || 5000));
+      if (typeof alarmTimer?.unref === "function") alarmTimer.unref();
+    }
+  }
+
   function getState() {
     return {
       items: items.map((item) => ({ ...item })),
       unreadCount: items.reduce((count, item) => count + (item.read ? 0 : 1), 0),
       soundEnabled,
-      browserPermission: currentBrowserPermission()
+      browserPermission: currentBrowserPermission(),
+      alarmActive,
+      alarmKind,
+      alarmSilenced: isAlarmSilenced(),
+      alarmSignature
     };
   }
 
@@ -340,11 +479,60 @@ export function createNotificationManager({ onChange } = {}) {
     onChange?.(getState());
   }
 
+  function setPersistentAlarmActive(active, kind = "urgent_table_order", signature = "") {
+    const nextActive = Boolean(active);
+    const nextKind = kind || "urgent_table_order";
+    const nextSignature = String(signature || "");
+
+    if (!nextActive) {
+      const changed = alarmActive || alarmSignature !== "" || silencedTokens.size > 0 || fallbackSilenced;
+      alarmActive = false;
+      alarmKind = nextKind;
+      alarmSignature = "";
+      fallbackSilenced = false;
+      silencedTokens.clear();
+      stopAlarmTimer();
+      if (changed) notifyChange();
+      return getState();
+    }
+
+    const wasRinging = alarmActive && !isAlarmSilenced();
+    const prevTokens = new Set(parseSignatureTokens(alarmSignature));
+    const nextTokens = parseSignatureTokens(nextSignature);
+    const hasNewTokens = nextTokens.some((token) => !prevTokens.has(token) && !silencedTokens.has(token));
+
+    if (!nextTokens.length && nextSignature !== alarmSignature) {
+      fallbackSilenced = false;
+    }
+
+    alarmActive = true;
+    alarmKind = nextKind;
+    alarmSignature = nextSignature;
+
+    const shouldRingNow = (!wasRinging && !isAlarmSilenced()) || hasNewTokens;
+    syncAlarmTimer({ ringImmediately: shouldRingNow });
+    notifyChange();
+    return getState();
+  }
+
+  function silenceCurrentAlarm() {
+    if (!alarmActive) return getState();
+    const tokens = parseSignatureTokens(alarmSignature);
+    if (tokens.length) {
+      for (const token of tokens) silencedTokens.add(token);
+    } else {
+      fallbackSilenced = true;
+    }
+    stopAlarmTimer();
+    notifyChange();
+    return getState();
+  }
+
   function triggerDeviceAlerts(topEvent, priorityKind, { forceSound = false } = {}) {
     playTone(priorityKind, { force: forceSound });
     try {
       if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-        navigator.vibrate([120, 60, 120]);
+        navigator.vibrate(isUrgentKind(priorityKind) ? [250, 100, 250] : [120, 60, 120]);
       }
     } catch {}
     try {
@@ -378,11 +566,15 @@ export function createNotificationManager({ onChange } = {}) {
     const ordered = [...added].sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
     items = [...ordered, ...items].slice(0, MAX_NOTIFICATIONS);
 
-    const priorityKind = added.some((e) => e.kind === "warning")
-      ? "warning"
-      : added.some((e) => e.kind === "ready")
-        ? "ready"
-        : "order";
+    const priorityKind =
+      added.find((e) => e.kind === "urgent_table_call")?.kind ||
+      added.find((e) => e.kind === "urgent_table_order")?.kind ||
+      added.find((e) => e.kind === "urgent_kitchen_order")?.kind ||
+      (added.some((e) => e.kind === "warning")
+        ? "warning"
+        : added.some((e) => e.kind === "ready")
+          ? "ready"
+          : "order");
     triggerDeviceAlerts(ordered[0], priorityKind);
     notifyChange();
     return ordered;
@@ -406,6 +598,7 @@ export function createNotificationManager({ onChange } = {}) {
   function toggleSound() {
     soundEnabled = !soundEnabled;
     saveSoundPreference(soundEnabled);
+    syncAlarmTimer({ ringImmediately: soundEnabled });
     notifyChange();
     return soundEnabled;
   }
@@ -413,11 +606,11 @@ export function createNotificationManager({ onChange } = {}) {
   function testAlert() {
     const sample = {
       id: `test-alert-${Date.now()}`,
-      kind: "ready",
+      kind: "urgent_table_order",
       title: "Alerta de prueba · Burger's G&M",
-      message: "Sonido y notificaciones del turno configurados correctamente."
+      message: "Timbre y notificaciones del turno configurados correctamente."
     };
-    triggerDeviceAlerts(sample, "ready", { forceSound: true });
+    triggerDeviceAlerts(sample, "urgent_table_order", { forceSound: true });
     return true;
   }
 
@@ -429,6 +622,7 @@ export function createNotificationManager({ onChange } = {}) {
 
   function clear() {
     items = [];
+    setPersistentAlarmActive(false);
     notifyChange();
     return getState();
   }
@@ -441,6 +635,8 @@ export function createNotificationManager({ onChange } = {}) {
     testAlert,
     markAllRead,
     clear,
-    getState
+    getState,
+    setPersistentAlarmActive,
+    silenceCurrentAlarm
   };
 }

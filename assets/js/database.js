@@ -50,29 +50,54 @@ export async function publicMenu() {
   }
 }
 
+const DEFAULT_TABLE_COUNT = 10;
+
+function normalizeTableCount(value, fallback = DEFAULT_TABLE_COUNT) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 50 ? parsed : fallback;
+}
+
 function writeCachedPublicConfig(config) {
   if (typeof localStorage === "undefined") return;
   try {
-    localStorage.setItem(PUBLIC_CONFIG_CACHE_KEY, JSON.stringify({ showAccessibility: Boolean(config?.showAccessibility) }));
+    localStorage.setItem(
+      PUBLIC_CONFIG_CACHE_KEY,
+      JSON.stringify({
+        showAccessibility: Boolean(config?.showAccessibility),
+        tableCount: normalizeTableCount(config?.tableCount)
+      })
+    );
   } catch {}
 }
 
-function parseShowAccessibility(payload) {
+function parsePublicConfig(payload) {
   const value = Array.isArray(payload) ? payload[0] : payload;
-  if (typeof value === "boolean") return value;
-  if (value && typeof value === "object") return Boolean(value.mostrar_accesibilidad);
-  return false;
+  if (typeof value === "boolean") {
+    return { showAccessibility: value, tableCount: DEFAULT_TABLE_COUNT };
+  }
+  if (value && typeof value === "object") {
+    return {
+      showAccessibility: Boolean(value.mostrar_accesibilidad),
+      tableCount: normalizeTableCount(value.cantidad_mesas)
+    };
+  }
+  return { showAccessibility: false, tableCount: DEFAULT_TABLE_COUNT };
 }
 
 export function readCachedPublicConfig() {
-  if (typeof localStorage === "undefined") return { showAccessibility: false };
+  if (typeof localStorage === "undefined") {
+    return { showAccessibility: false, tableCount: DEFAULT_TABLE_COUNT };
+  }
   try {
     const raw = localStorage.getItem(PUBLIC_CONFIG_CACHE_KEY);
-    if (!raw) return { showAccessibility: false };
+    if (!raw) return { showAccessibility: false, tableCount: DEFAULT_TABLE_COUNT };
     const parsed = JSON.parse(raw);
-    return { showAccessibility: Boolean(parsed?.showAccessibility) };
+    return {
+      showAccessibility: Boolean(parsed?.showAccessibility),
+      tableCount: normalizeTableCount(parsed?.tableCount)
+    };
   } catch {
-    return { showAccessibility: false };
+    return { showAccessibility: false, tableCount: DEFAULT_TABLE_COUNT };
   }
 }
 
@@ -89,7 +114,7 @@ export async function publicConfig() {
       return readCachedPublicConfig();
     }
     const payload = await response.json();
-    const config = { showAccessibility: parseShowAccessibility(payload) };
+    const config = parsePublicConfig(payload);
     writeCachedPublicConfig(config);
     return config;
   } catch {
@@ -97,16 +122,129 @@ export async function publicConfig() {
   }
 }
 
-export async function updatePublicConfig(showAccessibility) {
-  const next = Boolean(showAccessibility);
-  const payload = await rpc("actualizar_configuracion", { p_mostrar_accesibilidad: next });
+export async function updatePublicConfig(input) {
+  const cached = readCachedPublicConfig();
+  const isObject = input !== null && typeof input === "object";
+  const nextShow = isObject
+    ? (input.showAccessibility === undefined ? null : Boolean(input.showAccessibility))
+    : Boolean(input);
+  const nextTables = isObject && input.tableCount !== undefined && input.tableCount !== null
+    ? normalizeTableCount(input.tableCount, null)
+    : null;
+  if (isObject && input.tableCount !== undefined && input.tableCount !== null && nextTables === null) {
+    throw new Error("Cantidad de mesas inválida (1 a 50).");
+  }
+  const payload = await rpc("actualizar_configuracion", {
+    p_mostrar_accesibilidad: nextShow,
+    p_cantidad_mesas: nextTables
+  });
   const config = {
     showAccessibility: payload && typeof payload === "object" && "mostrar_accesibilidad" in payload
       ? Boolean(payload.mostrar_accesibilidad)
-      : next
+      : (nextShow ?? cached.showAccessibility),
+    tableCount: payload && typeof payload === "object" && "cantidad_mesas" in payload
+      ? normalizeTableCount(payload.cantidad_mesas, cached.tableCount)
+      : (nextTables ?? cached.tableCount)
   };
   writeCachedPublicConfig(config);
   return config;
+}
+
+function normalizeTableItems(items) {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) => ({
+    producto: item.productId || item.id || item.producto,
+    cantidad: Number.parseInt(item.quantity ?? item.cantidad, 10),
+    observacion: String(item.note ?? item.observacion ?? "").trim()
+  }));
+}
+
+async function publicRpc(name, body = {}) {
+  if (!configured) {
+    throw new Error("La conexión con el local no está configurada.");
+  }
+  const response = await fetch(root + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: { apikey: publishableKey, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store"
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 404 && data?.code === "PGRST202") {
+      throw new Error("Esta función de salón aún no está habilitada en la base.");
+    }
+    throw new Error(data?.message || "No se pudo completar la operación.");
+  }
+  return data;
+}
+
+export async function submitTableOrder({ tableNumber, items, customer = "", note = "" }) {
+  const mesa = Number.parseInt(tableNumber, 10);
+  const payload = await publicRpc("enviar_solicitud_mesa", {
+    p_mesa: mesa,
+    p_items: normalizeTableItems(items),
+    p_cliente: String(customer || "").trim() || null,
+    p_nota: String(note || "").trim() || null
+  });
+  return {
+    id: payload.id,
+    token: payload.token,
+    mesa_label: payload.mesa_label,
+    estado: payload.estado,
+    total: Number(payload.total),
+    creado_en: payload.creado_en
+  };
+}
+
+export async function callWaiter({ tableNumber, reason = "Atención en mesa" }) {
+  const mesa = Number.parseInt(tableNumber, 10);
+  const payload = await publicRpc("llamar_mesero", {
+    p_mesa: mesa,
+    p_motivo: String(reason || "").trim() || "Atención en mesa"
+  });
+  return {
+    id: payload.id,
+    mesa_label: payload.mesa_label,
+    motivo: payload.motivo,
+    estado: payload.estado,
+    creado_en: payload.creado_en
+  };
+}
+
+export async function checkTableOrderStatus({ id, token }) {
+  const payload = await publicRpc("estado_solicitud_mesa", {
+    p_id: id,
+    p_token: token
+  });
+  return {
+    id: payload.id,
+    estado: payload.estado,
+    pedido_estado: payload.pedido_estado ?? null,
+    mesa_label: payload.mesa_label,
+    total: Number(payload.total),
+    creado_en: payload.creado_en,
+    atendido_en: payload.atendido_en ?? null,
+    actualizado_en: payload.actualizado_en ?? payload.atendido_en ?? payload.creado_en ?? null
+  };
+}
+
+export async function confirmTableRequest({ requestId, items = null, customer = null }) {
+  const normalizedItems = Array.isArray(items) ? normalizeTableItems(items) : null;
+  const cleanCustomer = customer === null || customer === undefined ? null : (String(customer).trim() || null);
+  return rpc("confirmar_solicitud_mesa", {
+    p_solicitud: requestId,
+    p_items: normalizedItems,
+    p_cliente: cleanCustomer
+  });
+}
+
+export async function rejectTableRequest(requestId) {
+  return rpc("rechazar_solicitud_mesa", { p_solicitud: requestId });
+}
+
+export async function attendTableCall(callId) {
+  return rpc("atender_llamado_mesa", { p_llamado: callId });
 }
 
 export const db = configured && globalThis.supabase
@@ -145,16 +283,20 @@ function orderFromRow(p, lines, contact, assigned) {
 }
 export async function loadShift(profile, period) {
   const admin = profile.rol === "admin";
+  const waiter = profile.rol === "mesero";
   const cook = profile.rol === "cocina";
   const since = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
-  const [products,staff,tickets,incidents,ingredients,purchases,receipts,sales] = await Promise.all([
-    admin || profile.rol==="mesero" ? rows("productos","id") : [],
+  const [products,staff,tickets,incidents,ingredients,purchases,receipts,sales,tableRequests,tableCalls,cfg] = await Promise.all([
+    admin || waiter ? rows("productos","id") : [],
     admin ? rows("personal","usuario") : [profile],
     cook ? rpc("comandas_cocina") : rows("pedidos","id","*,detalle_pedido(*),contacto_pedido(*),repartos(*)", q => q.or(`estado.in.(pendiente,preparando,listo,en_camino),creado_en.gte.${since}`)),
     rows("incidencias","id","*", q => q.gte("fecha", since)), admin ? rows("insumos","id") : [],
     admin ? rows("ordenes_abastecimiento","id","*,insumos_solicitados(*)") : [],
     admin ? rows("recepciones","id","*", q => q.gte("fecha", since)) : [],
-    admin ? rpc("ventas_intervalo",{desde:period.startDate,hasta:period.endDate}) : []
+    admin ? rpc("ventas_intervalo",{desde:period.startDate,hasta:period.endDate}) : [],
+    admin || waiter ? rows("solicitudes_mesa","id","*", q => q.or(`estado.eq.esperando_mesero,creado_en.gte.${since}`)).catch(() => []) : [],
+    admin || waiter ? rows("llamados_mesa","id","*", q => q.or(`estado.eq.pendiente,creado_en.gte.${since}`)).catch(() => []) : [],
+    publicConfig().catch(() => readCachedPublicConfig())
   ]);
   let orders;
   if (cook) {
@@ -171,6 +313,13 @@ export async function loadShift(profile, period) {
   const notice=i=>({ orderId:i.pedido,detail:i.detalle,createdAt:Date.parse(i.fecha) });
   const isKitchen=i=> cook || staff.find(s=>s.usuario===i.autor)?.rol==="cocina";
   return {products:products.map(productFromRow), users:staff, orders:orders.sort((a,b)=>b.createdAt-a.createdAt), sales,
+    tableCount: normalizeTableCount(cfg?.tableCount),
+    tableRequests: tableRequests
+      .map(r => ({ ...r, total: Number(r.total ?? 0), createdAt: Date.parse(r.creado_en) }))
+      .sort((a, b) => b.createdAt - a.createdAt),
+    tableCalls: tableCalls
+      .map(c => ({ ...c, createdAt: Date.parse(c.creado_en) }))
+      .sort((a, b) => b.createdAt - a.createdAt),
     stockIncidents:incidents.filter(isKitchen).map(notice), deliveryIncidents:incidents.filter(i=>!isKitchen(i)).map(notice),
     inventory:ingredients.map(i=>({id:i.id,name:i.nombre,unit:i.unidad,stock:i.stock,minimum:i.minimo,category:"Insumo"})),
     purchaseOrders:purchases.map(o=>({id:String(o.id),items:o.insumos_solicitados.map(l=>names.get(l.insumo)?.nombre),

@@ -1,4 +1,4 @@
-const CACHE_NAME = "burgers-gm-v2";
+const CACHE_NAME = "burgers-gm-v3";
 const stations = ["gerencia", "mesas", "cocina", "reparto"];
 
 const PRECACHE_URLS = [
@@ -6,21 +6,27 @@ const PRECACHE_URLS = [
   "./index.html",
   "./equipo/",
   "./equipo/index.html",
+  "./mesa/",
+  "./mesa/index.html",
   "./manifest.webmanifest",
   "./assets/js/portal-pwa.js",
   ...["equipo", ...stations].map(station => "./equipo/apps/" + station + ".webmanifest"),
   "./assets/css/menu.css",
   "./assets/css/panel.css",
+  "./assets/css/mesa.css",
   "./assets/fonts/barlow-condensed-700.woff2",
   "./assets/fonts/barlow-condensed-800.woff2",
   "./assets/fonts/manrope-400-800.woff2",
   "./assets/js/accessibility.js",
   "./assets/js/menu.js",
+  "./assets/js/mesa.js",
   "./assets/js/menu-install.js",
   "./assets/js/local-gallery.js",
   "./assets/js/drink-images.js",
   "./assets/js/meal-images.js",
   "./assets/js/side-images.js",
+  "./assets/js/category-icons.js",
+  "./assets/js/qr-generator.js",
   "./assets/js/notifications.js",
   "./assets/js/panel.js",
   "./assets/js/database.js",
@@ -29,6 +35,7 @@ const PRECACHE_URLS = [
   "./assets/js/sales-export.js",
   "./assets/js/supabase-config.js",
   "./assets/js/offline-queue.js",
+  "./assets/vendor/qrcodegen.js",
   "./assets/vendor/supabase-2.95.3.min.js",
   "./assets/vendor/write-excel-file-2.3.10.min.js",
   "./assets/images/web/logo.webp"
@@ -76,7 +83,11 @@ self.addEventListener("fetch", (event) => {
         .catch(async () => {
           const cached = await caches.match(request);
           if (cached) return cached;
-          const fallbackUrl = url.pathname.includes("/equipo") ? "./equipo/index.html" : "./index.html";
+          const fallbackUrl = url.pathname.includes("/equipo")
+            ? "./equipo/index.html"
+            : url.pathname.includes("/mesa")
+              ? "./mesa/index.html"
+              : "./index.html";
           return (await caches.match(fallbackUrl)) || Response.error();
         })
     );

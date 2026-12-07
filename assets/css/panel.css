@@ -202,7 +202,8 @@ body {
 
 @media print {
   @page { margin: 14mm; }
-  .sidebar, .app-navbar, .app-footer, .btn, .action-buttons, [data-bs-toggle="offcanvas"] { display: none !important; }
+  .sidebar, .app-navbar, .app-footer, .btn, .action-buttons, [data-bs-toggle="offcanvas"],
+  #toastRegion, #urgentAlertBanner, .qr-config-card, .qr-card-actions { display: none !important; }
   .main-content { margin-left: 0 !important; padding: 0 !important; }
   body { padding-top: 0 !important; background: #fff !important; }
   body * { visibility: hidden !important; }
@@ -211,6 +212,9 @@ body {
   #appContent .tab-pane:not(.active) { display: none !important; }
   #sales-pane .card { border: 1px solid #ddd !important; box-shadow: none !important; }
   #sales-pane .btn, #sales-pane input, #sales-pane label, #sales-pane #salesDateError { display: none !important; }
+  .qr-print-grid { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 12mm !important; }
+  .qr-card-col { width: 100% !important; break-inside: avoid; }
+  .qr-table-card { border: 1.5px solid #291b17 !important; box-shadow: none !important; page-break-inside: avoid; }
 }
 
 @media (max-width: 991.98px) {
@@ -711,7 +715,137 @@ body.bg-light:has(.app-shell:not(.d-none)) { background: #f6eddf !important; }
 @media (max-width: 575.98px) {
   .table-map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .table-tile { padding: 7px 8px; }
-  .pos-shortcuts { gap: 4px; }
-  .pos-shortcuts button { padding-inline: 4px; font-size: .74rem; gap: 4px; }
+  .pos-shortcuts { gap: 3px; flex-wrap: wrap; }
+  .pos-shortcuts button { padding-inline: 5px; font-size: .72rem; gap: 4px; flex: 1 1 auto; }
   .ready-orders-list { grid-template-columns: 1fr; }
+}
+
+/* Banner de alertas urgentes (cargosas) */
+.urgent-alert-banner { margin-bottom: 18px; }
+.urgent-banner-inner {
+  padding: 14px 16px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(135deg, #c8232c 0%, #991b1b 100%);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 8px 24px rgba(200, 35, 44, .28);
+}
+.urgent-banner-cook {
+  background: linear-gradient(135deg, #b91c1c 0%, #7c2d12 100%);
+}
+.urgent-bell-pulse {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .2);
+  color: #fde68a;
+  flex: none;
+}
+.urgent-items-list { display: grid; gap: 8px; }
+.urgent-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .2);
+}
+.urgent-item-copy { min-width: 0; flex: 1 1 220px; }
+
+/* Bandeja Pedidos QR de Mesas y Llamados */
+.table-requests-has-items {
+  border: 2px solid #dc2626 !important;
+  background: linear-gradient(135deg, #fff5f5 0%, #fffcf5 100%);
+}
+.tray-pulse-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #dc2626;
+  flex: none;
+}
+.table-requests-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.table-request-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.table-request-order { border-left: 4px solid #dc2626; }
+.table-request-call { border-left: 4px solid #f59e0b; background: #fffbeb; }
+
+/* Estado urgente y listo pulsante en mapa de mesas */
+.legend-urgent::before { background: #dc2626; }
+.table-tile-urgent {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+.table-tile-urgent .table-tile-status { color: #b91c1c; font-weight: 800; }
+
+@keyframes bgmPulseBorder {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .35); }
+  50% { box-shadow: 0 0 0 4px rgba(220, 38, 38, .12); }
+}
+@keyframes bgmPulseReady {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(25, 135, 84, .32); }
+  50% { box-shadow: 0 0 0 4px rgba(25, 135, 84, .1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .urgent-banner-inner, .table-tile-urgent, .tray-pulse-dot { animation: bgmPulseBorder 1.8s ease-in-out infinite; }
+  .table-tile-ready { animation: bgmPulseReady 2.1s ease-in-out infinite; }
+}
+
+/* POS Mesero: iconos de categoría, tarjeta resaltada y controles táctiles */
+.cat-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cat-chip-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.cat-chip-icon svg { width: 100%; height: 100%; display: block; }
+.menu-product-card.is-in-comanda {
+  border-color: var(--red) !important;
+  background: #fff9f6;
+  box-shadow: 0 4px 12px rgba(181, 46, 39, .1);
+}
+.pos-card-qty .btn { min-width: 34px; min-height: 36px; font-weight: 700; }
+.touch-qty-btn { min-width: 36px; min-height: 36px; }
+
+/* Admin: Mesas y QR */
+.qr-table-card { border-radius: 16px; }
+.qr-card-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--rail);
+  color: var(--gold);
+  font-weight: 800;
+  font-size: .85rem;
+  letter-spacing: .04em;
+}
+.qr-svg-wrap {
+  padding: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.qr-svg-wrap svg { display: block; width: min(180px, 100%); height: auto; }
+.qr-short-url {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: .72rem;
 }

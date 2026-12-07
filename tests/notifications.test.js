@@ -47,7 +47,7 @@ test("cook detecta nuevos pedidos en Pendiente y pedidos que cruzan waitLimitMin
   assert.equal(events.length, 2);
 
   const newOrder = events.find((e) => e.orderId === "uuid-ord-44444");
-  assert.equal(newOrder.kind, "order");
+  assert.equal(newOrder.kind, "urgent_kitchen_order");
   assert.match(newOrder.title, /PED-44444/);
   assert.equal(newOrder.createdAt, now);
 
@@ -201,5 +201,92 @@ test("createNotificationManager deduplica, limita a 30, marca leídas y persiste
   } finally {
     if (originalLocalStorage === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = originalLocalStorage;
+  }
+});
+
+test("waiter y admin detectan pedidos QR (urgent_table_order) y llamados de mesa (urgent_table_call)", () => {
+  const now = 1_700_000_000_000;
+  const previous = {
+    orders: [],
+    stockIncidents: [],
+    deliveryIncidents: [],
+    inventory: [],
+    tableRequests: [
+      { id: "req-old", mesa: 1, mesa_label: "Salón - Mesa 01", estado: "esperando_mesero", total: 15, items: [] }
+    ],
+    tableCalls: [
+      { id: "call-old", mesa: 2, mesa_label: "Salón - Mesa 02", motivo: "Cuenta", estado: "pendiente" }
+    ]
+  };
+  const current = {
+    orders: [],
+    stockIncidents: [],
+    deliveryIncidents: [],
+    inventory: [],
+    tableRequests: [
+      ...previous.tableRequests,
+      { id: "req-new", mesa: 3, mesa_label: "Salón - Mesa 03", cliente: "Sofía", estado: "esperando_mesero", total: 24.9, items: [{ nombre: "Clásica", cantidad: 2 }], creado_en: new Date(now).toISOString() },
+      { id: "req-done", mesa: 4, mesa_label: "Salón - Mesa 04", estado: "confirmado", total: 10, items: [] }
+    ],
+    tableCalls: [
+      ...previous.tableCalls,
+      { id: "call-new", mesa: 5, mesa_label: "Salón - Mesa 05", motivo: "Pedir la cuenta", estado: "pendiente", creado_en: new Date(now).toISOString() },
+      { id: "call-done", mesa: 6, mesa_label: "Salón - Mesa 06", motivo: "Atendido", estado: "atendido" }
+    ]
+  };
+
+  for (const role of ["waiter", "admin"]) {
+    const events = detectShiftEvents(previous, current, role, now);
+    assert.equal(events.length, 2);
+    const reqEv = events.find((e) => e.kind === "urgent_table_order");
+    const callEv = events.find((e) => e.kind === "urgent_table_call");
+    assert.ok(reqEv);
+    assert.equal(reqEv.orderId, "req-new");
+    assert.match(reqEv.title, /Mesa 03/);
+    assert.match(reqEv.message, /Sofía/);
+    assert.ok(callEv);
+    assert.match(callEv.title, /Mesa 05/);
+    assert.match(callEv.message, /Pedir la cuenta/);
+  }
+});
+
+test("createNotificationManager gestiona alarma persistente, silencio y reactivación ante nuevos ítems", () => {
+  const manager = createNotificationManager({ alarmIntervalMs: 60_000 });
+  try {
+    let state = manager.getState();
+    assert.equal(state.alarmActive, false);
+    assert.equal(state.alarmSilenced, false);
+
+    state = manager.setPersistentAlarmActive(true, "urgent_table_order", "req:1");
+    assert.equal(state.alarmActive, true);
+    assert.equal(state.alarmKind, "urgent_table_order");
+    assert.equal(state.alarmSilenced, false);
+
+    state = manager.silenceCurrentAlarm();
+    assert.equal(state.alarmActive, true);
+    assert.equal(state.alarmSilenced, true);
+
+    // Misma firma sigue silenciada
+    state = manager.setPersistentAlarmActive(true, "urgent_table_order", "req:1");
+    assert.equal(state.alarmSilenced, true);
+
+    // Nuevo ítem distinto reactiva el timbre automáticamente
+    state = manager.setPersistentAlarmActive(true, "urgent_table_call", "req:1|call:2");
+    assert.equal(state.alarmActive, true);
+    assert.equal(state.alarmKind, "urgent_table_call");
+    assert.equal(state.alarmSilenced, false);
+
+    // Silenciar ambos y luego atender req:1 mantiene call:2 silenciado
+    manager.silenceCurrentAlarm();
+    state = manager.setPersistentAlarmActive(true, "urgent_table_call", "call:2");
+    assert.equal(state.alarmSilenced, true);
+
+    // Desactivar al no quedar ítems urgentes
+    state = manager.setPersistentAlarmActive(false);
+    assert.equal(state.alarmActive, false);
+    assert.equal(state.alarmSilenced, false);
+    assert.equal(state.alarmSignature, "");
+  } finally {
+    manager.setPersistentAlarmActive(false);
   }
 });

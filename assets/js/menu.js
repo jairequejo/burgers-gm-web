@@ -1,6 +1,7 @@
 import { configured, publicConfig, publicMenu } from "./database.js";
 import { catalog as printedMenu, categories, ORDER_PHONE } from "./catalog.js";
 import { syncAccessibilityWidget } from "./accessibility.js";
+import { getCategoryMeta } from "./category-icons.js";
 
 let catalog = printedMenu;
 let menuFallbackNotice = "";
@@ -300,6 +301,21 @@ if (typeof document !== "undefined") {
     catch { /* El carrito funciona durante la visita aunque el navegador bloquee el almacenamiento. */ }
   }
 
+  function createCategoryIcon(category) {
+    const iconBox = document.createElement("span");
+    iconBox.className = "cat-chip-icon";
+    iconBox.setAttribute("aria-hidden", "true");
+    const meta = getCategoryMeta(category);
+    if (meta?.iconSvg && typeof DOMParser !== "undefined") {
+      const parsed = new DOMParser().parseFromString(meta.iconSvg, "image/svg+xml");
+      const svg = parsed.documentElement;
+      if (svg && svg.nodeName.toLowerCase() === "svg") {
+        iconBox.append(document.importNode(svg, true));
+      }
+    }
+    return iconBox;
+  }
+
   function renderFilters() {
     if (filters.childElementCount) {
       for (const button of filters.children) {
@@ -310,7 +326,10 @@ if (typeof document !== "undefined") {
     for (const category of [...categories, promoCategory]) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = category;
+      button.className = "category-chip";
+      const label = document.createElement("span");
+      label.textContent = category;
+      button.append(createCategoryIcon(category), label);
       button.dataset.category = category;
       button.setAttribute("aria-pressed", String(activeCategory === category));
       filters.append(button);
@@ -326,10 +345,12 @@ if (typeof document !== "undefined") {
     const visible = catalog.filter((item) => (activeCategory === "Todas" || item.category === activeCategory
       || (activeCategory === promoCategory && promoNames.has(item.name)))
       && normalized(`${item.name} ${item.category} ${item.description}`).includes(query));
+    const cartQty = new Map(cart.map((entry) => [entry.id, entry.quantity]));
     grid.replaceChildren();
     for (const item of visible) {
+      const qtyInCart = cartQty.get(item.id) || 0;
       const card = document.createElement("article");
-      card.className = "product-card";
+      card.className = qtyInCart > 0 ? "product-card in-cart" : "product-card";
       if (item.image) {
         const media = document.createElement("div");
         media.className = "product-media";
@@ -359,7 +380,7 @@ if (typeof document !== "undefined") {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "add-button";
-      button.textContent = "Agregar";
+      button.textContent = qtyInCart > 0 ? `Agregar · ${qtyInCart}` : "Agregar";
       button.dataset.addId = item.id;
       button.setAttribute("aria-label", `Agregar ${item.name} al carrito`);
       actions.append(price, button);
@@ -434,6 +455,17 @@ if (typeof document !== "undefined") {
       cartItems.append(row);
     }
     persist();
+    syncProductCardBadges();
+  }
+
+  function syncProductCardBadges() {
+    if (!grid) return;
+    const cartQty = new Map(cart.map((entry) => [entry.id, entry.quantity]));
+    for (const button of grid.querySelectorAll("button[data-add-id]")) {
+      const qty = cartQty.get(button.dataset.addId) || 0;
+      button.textContent = qty > 0 ? `Agregar · ${qty}` : "Agregar";
+      button.closest(".product-card")?.classList.toggle("in-cart", qty > 0);
+    }
   }
 
   function selectCategory(category) {

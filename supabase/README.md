@@ -13,6 +13,7 @@ En el [SQL Editor del proyecto](https://supabase.com/dashboard/project/iydkuuvnv
 | 3 | [Portal, imágenes y reportes](migrations/202611270003_portal.sql) | Descripciones y rutas de las fotos existentes, el bucket público `carta`, permisos de subida para administración y reportes por intervalo. Conserva los precios y disponibilidades ya editados. |
 | 4 | [Mejoras de operación y privacidad](migrations/202611280001_mejoras_operacion.sql) | Validación de nombres de cliente, edición segura de comandas con limpieza de canal y trazabilidad, visibilidad acotada a 24 horas para reparto, borrado de fotos por gerencia e índices por fecha. |
 | 5 | [Configuración pública y ajuste de RLS](migrations/202612070001_config_y_rls.sql) | Tabla `configuracion_local` y funciones `configuracion_publica` / `actualizar_configuracion` para activar el widget de accesibilidad desde administración, restricción de `pedidos` para mesero (activos o últimas 24 h), parsing seguro de coordenadas en `registrar_pedido` y permisos de `nombre_cliente_valido`. |
+| 6 | [Mesas QR, solicitudes y llamados](migrations/202612070002_mesas_qr_solicitudes.sql) | Columna `cantidad_mesas` configurable en `configuracion_local` (1–50), tablas `solicitudes_mesa` y `llamados_mesa` con RLS para `admin`/`mesero`, RPCs públicas (`enviar_solicitud_mesa`, `llamar_mesero`, `estado_solicitud_mesa`) con límites anti-spam, RPCs del equipo (`confirmar_solicitud_mesa`, `rechazar_solicitud_mesa`, `atender_llamado_mesa`) y publicación Realtime. |
 
 Para identificar hasta dónde llegó una instalación, ejecuta:
 

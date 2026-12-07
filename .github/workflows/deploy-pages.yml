@@ -29,7 +29,7 @@ jobs:
           rm -rf _site
           mkdir -p _site/assets/images
           cp index.html panel.html manifest.webmanifest sw.js _site/
-          cp -r equipo _site/
+          cp -r equipo mesa _site/
           cp -r assets/css assets/fonts assets/icons assets/js assets/vendor _site/assets/
           cp -r assets/images/web _site/assets/images/
           cp assets/images/carta-whatsapp.jpg assets/images/menu-qr.png _site/assets/images/

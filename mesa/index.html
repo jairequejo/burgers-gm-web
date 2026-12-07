@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://*.supabase.co data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self';">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#231714">
+  <title>Carta en Mesa | Burger’s G&amp;M</title>
+  <meta name="description" content="Pide desde tu mesa en Burger’s G&amp;M. Explora categorías, agrega indicaciones y envía tu orden directo al mesero.">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/pwa/carta-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/pwa/carta-180.png">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../assets/css/mesa.css">
+  <script type="module" src="../assets/js/mesa.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#mesaMain">Ir a la carta de mesa</a>
+
+  <header class="mesa-header">
+    <div class="mesa-header-inner">
+      <a class="mesa-brand" href="#categorias" id="brandHomeLink" aria-label="Burger's G&M, ver categorías">
+        <img src="../assets/images/web/logo.webp" alt="" width="40" height="40">
+        <span class="mesa-brand-copy">
+          <strong>Burger’s <b>G&amp;M</b></strong>
+          <small>Carta de salón</small>
+        </span>
+      </a>
+
+      <div class="mesa-header-actions">
+        <button type="button" class="table-badge" id="tableBadgeBtn" aria-label="Cambiar número de mesa">
+          <span class="table-dot" aria-hidden="true"></span>
+          <span id="tableBadgeText">Elige tu mesa</span>
+        </button>
+
+        <button type="button" class="waiter-quick-btn" id="callWaiterBtn" aria-haspopup="dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span>Llamar al mesero</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="mesaMain" class="mesa-main">
+    <!-- Selector de mesa cuando falta ?m= o está fuera de rango -->
+    <section id="tableSelectorSection" class="table-selector-card" aria-labelledby="tableSelectorTitle" hidden>
+      <div class="table-selector-head">
+        <div>
+          <p class="mesa-kicker">Bienvenidos a Burger’s G&amp;M</p>
+          <h1 id="tableSelectorTitle">Elige tu mesa</h1>
+          <p class="table-selector-sub">Selecciona el número de tu mesa para ver la carta y enviar tu pedido directo al mesero.</p>
+        </div>
+        <button type="button" id="cancelTableSelectBtn" class="ghost-btn" hidden>Volver</button>
+      </div>
+      <div id="tableGrid" class="table-grid" role="group" aria-label="Mesas disponibles"></div>
+    </section>
+
+    <!-- Seguimiento en vivo de pedidos enviados desde este celular -->
+    <section id="orderTrackerSection" class="tracker-section" aria-labelledby="trackerHeading" hidden>
+      <div class="tracker-section-head">
+        <h2 id="trackerHeading">Estado de tu pedido en mesa</h2>
+        <span class="tracker-live-pill"><span class="live-dot" aria-hidden="true"></span> En vivo</span>
+      </div>
+      <div id="trackerList" class="tracker-list" aria-live="polite"></div>
+    </section>
+
+    <!-- Buscador fijo en vivo -->
+    <section id="menuControlsSection" class="mesa-search-wrap" aria-label="Buscar en la carta" hidden>
+      <div class="search-field">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="m20 20-3.5-3.5"/>
+        </svg>
+        <label class="sr-only" for="mesaSearch">Buscar hamburguesa, chaufa, jugo</label>
+        <input id="mesaSearch" type="search" placeholder="Buscar hamburguesa, chaufa, jugo..." autocomplete="off">
+        <button type="button" id="clearSearchBtn" class="clear-search-btn" aria-label="Limpiar búsqueda" hidden>×</button>
+      </div>
+      <p id="mesaNotice" class="mesa-notice" role="status" hidden></p>
+    </section>
+
+    <!-- Vista 1: Inicio por Categorías -->
+    <section id="categoriesView" class="mesa-section" aria-labelledby="categoriesHeading" hidden>
+      <div class="section-intro">
+        <div>
+          <p class="mesa-kicker" id="categoriesMesaKicker">Atención en salón</p>
+          <h1 id="categoriesHeading">¿Qué se te antoja hoy?</h1>
+        </div>
+        <p class="section-intro-note">Elige una categoría para ver los platos y pedir desde tu mesa.</p>
+      </div>
+      <div id="categoryGrid" class="category-grid"></div>
+    </section>
+
+    <!-- Vista 2: Platos de una categoría -->
+    <section id="productsView" class="mesa-section" aria-labelledby="activeCategoryTitle" hidden>
+      <div class="category-topbar">
+        <div class="category-topbar-row">
+          <button type="button" id="backToCategoriesBtn" class="back-categories-btn">
+            <span aria-hidden="true">←</span> Categorías
+          </button>
+          <div class="active-category-heading">
+            <span id="activeCategoryIcon" class="active-cat-icon" aria-hidden="true"></span>
+            <div>
+              <h1 id="activeCategoryTitle">Categoría</h1>
+              <p id="activeCategoryCount" class="active-cat-count"></p>
+            </div>
+          </div>
+        </div>
+        <div id="categoryPills" class="category-pills" role="navigation" aria-label="Cambiar de categoría"></div>
+      </div>
+
+      <div id="productGrid" class="product-grid"></div>
+    </section>
+
+    <!-- Vista de resultados de búsqueda en vivo -->
+    <section id="searchView" class="mesa-section" aria-labelledby="searchResultsTitle" hidden>
+      <div class="search-results-head">
+        <div>
+          <h1 id="searchResultsTitle">Resultados</h1>
+          <p id="searchResultsCount" class="active-cat-count" role="status"></p>
+        </div>
+        <button type="button" id="resetSearchBtn" class="ghost-btn">Ver categorías</button>
+      </div>
+      <div id="searchProductGrid" class="product-grid"></div>
+      <div id="searchEmptyState" class="empty-search-card" hidden>
+        <p>No encontramos platos que coincidan con tu búsqueda.</p>
+        <button type="button" id="emptyResetSearchBtn" class="primary-pill-btn">Explorar categorías</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barra flotante inferior del pedido -->
+  <div id="bottomOrderBar" class="bottom-order-bar" hidden>
+    <button type="button" id="openOrderSheetBtn" class="bottom-order-btn" aria-haspopup="dialog">
+      <span class="bottom-order-label">
+        <span class="bottom-order-dot" aria-hidden="true"></span>
+        <span>Ver mi pedido</span>
+      </span>
+      <strong id="bottomOrderSummary">0 ítems · S/ 0.00</strong>
+    </button>
+  </div>
+
+  <!-- Toast accesible -->
+  <div id="mesaToast" class="mesa-toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Bottom-sheet del carrito de mesa -->
+  <dialog id="orderSheet" class="mesa-sheet" aria-labelledby="orderSheetTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <div>
+        <p class="sheet-kicker" id="orderSheetMesaLabel">Mesa</p>
+        <h2 id="orderSheetTitle">Tu pedido en mesa</h2>
+      </div>
+      <div class="sheet-header-actions">
+        <button type="button" id="clearOrderBtn" class="text-danger-btn" hidden>Vaciar</button>
+        <button type="button" id="closeOrderSheetBtn" class="sheet-close-btn" aria-label="Cerrar pedido">×</button>
+      </div>
+    </div>
+
+    <div class="sheet-body">
+      <p id="sheetEmptyNotice" class="sheet-empty" hidden>Aún no has agregado platos. Explora las categorías para empezar.</p>
+      <div id="sheetCartItems" class="sheet-cart-items"></div>
+
+      <form id="tableOrderForm" class="sheet-form" novalidate>
+        <div class="sheet-field">
+          <label for="customerNameInput">Tu nombre <small>(opcional)</small></label>
+          <input id="customerNameInput" name="customer" type="text" maxlength="60" autocomplete="name" placeholder="Ej. Camila">
+        </div>
+        <div class="sheet-field">
+          <label for="orderNoteInput">Indicación general <small>(opcional)</small></label>
+          <input id="orderNoteInput" name="note" type="text" maxlength="200" placeholder="Ej. Traer platos juntos, poca sal...">
+        </div>
+
+        <div class="sheet-total-box">
+          <div class="sheet-total-row">
+            <span>Total referencial</span>
+            <strong id="sheetSubtotal">S/ 0.00</strong>
+          </div>
+          <p class="sheet-total-hint">El mesero confirmará tu orden y la pasará directo a cocina.</p>
+        </div>
+
+        <p id="orderError" class="sheet-error" role="alert" hidden></p>
+
+        <button type="submit" id="submitOrderBtn" class="sheet-submit-btn">
+          Enviar pedido al mesero
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal / sheet de Llamar al mesero -->
+  <dialog id="waiterSheet" class="mesa-sheet mesa-sheet-compact" aria-labelledby="waiterSheetTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <div>
+        <p class="sheet-kicker" id="waiterSheetMesaLabel">Mesa</p>
+        <h2 id="waiterSheetTitle">Llamar al mesero</h2>
+      </div>
+      <button type="button" id="closeWaiterSheetBtn" class="sheet-close-btn" aria-label="Cerrar ventana">×</button>
+    </div>
+
+    <div class="sheet-body">
+      <p class="waiter-intro">Toca una opción y avisaremos de inmediato al equipo de salón:</p>
+      <div id="waiterReasonGrid" class="waiter-reason-grid"></div>
+      <p id="waiterCooldownText" class="waiter-cooldown" role="status" hidden></p>
+      <p id="waiterStatusMsg" class="waiter-status" role="status" hidden></p>
+      <p id="waiterErrorMsg" class="sheet-error" role="alert" hidden></p>
+    </div>
+  </dialog>
+</body>
+</html>
