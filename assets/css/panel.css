@@ -472,6 +472,246 @@ body.bg-light:has(.app-shell:not(.d-none)) { background: #f6eddf !important; }
 }
 .sync-status-bar { display: inline-flex; align-items: center; gap: 6px; }
 .pending-sync-badge { font-size: .72rem; vertical-align: middle; }
-
-
 .login-brand-logo.station-app-logo { border-radius: 14px; border: 0; background: #291b17; }
+
+/* Alertas del turno, campana y sonido */
+.app-shell, .main-content { max-width: 100%; overflow-x: clip; }
+#soundToggleButton[aria-pressed="false"] { color: #6c5d55; background: #f5efe7; }
+.alerts-unread-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .68rem;
+  font-weight: 800;
+  color: #fff;
+  background: var(--red);
+  border: 2px solid #fff;
+}
+.alerts-dropdown-menu {
+  width: min(360px, calc(100vw - 24px));
+  max-width: calc(100vw - 16px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.alerts-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.alert-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid #f0e8de;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.alert-item:last-child { border-bottom: 0; }
+.alert-item:hover { background: var(--paper); }
+.alert-item.is-unread { background: #fff7eb; }
+.alert-item-icon { margin-top: 2px; font-size: 1rem; flex: none; }
+.alert-item-body { min-width: 0; flex: 1; }
+.alert-item-body strong { font-size: .82rem; color: var(--ink); }
+.alert-item-body small { color: #6c5d55; font-size: .72rem; flex: none; }
+
+/* Ajustes públicos admin */
+.public-setting-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-left: 0;
+  min-height: 44px;
+}
+.public-setting-switch .form-check-input {
+  margin-left: 0;
+  margin-top: 2px;
+  width: 2.6em;
+  height: 1.4em;
+  flex: none;
+  cursor: pointer;
+}
+.public-setting-switch .form-check-label { cursor: pointer; font-size: .9rem; }
+
+/* Banner de pedidos listos para entregar/cobrar */
+.ready-orders-banner {
+  background: linear-gradient(135deg, #fff8eb 0%, #fff 100%);
+  border: 1.5px solid #e6a84c;
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 4px 14px rgba(181, 46, 39, .08);
+}
+.ready-banner-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: #fff;
+  background: #157347;
+  flex: none;
+}
+.ready-orders-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.ready-order-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e7d8c5;
+  border-radius: 12px;
+  background: #fff;
+}
+.ready-order-meta { display: grid; gap: 2px; min-width: 0; font-size: .82rem; }
+.ready-order-meta span { color: #595959; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Mapa rápido de mesas */
+.table-map-legend { display: flex; flex-wrap: wrap; gap: 12px; }
+.legend-dot { display: inline-flex; align-items: center; gap: 6px; }
+.legend-dot::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.legend-free::before { background: #d6ccc2; }
+.legend-cooking::before { background: #f59e0b; }
+.legend-ready::before { background: #198754; }
+.table-map-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+  gap: 8px;
+}
+.table-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.table-tile-name { font-size: .82rem; font-weight: 750; }
+.table-tile-status { font-size: .7rem; font-weight: 650; color: #6c5d55; }
+.table-tile-cooking { border-color: #f5b942; background: #fff9ec; }
+.table-tile-cooking .table-tile-status { color: #9a5b00; }
+.table-tile-ready { border-color: #2f9e66; background: #effaf3; }
+.table-tile-ready .table-tile-status { color: #157347; }
+.table-tile.is-selected {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px rgba(181, 46, 39, .2);
+  background: #fff3f1;
+}
+
+/* Badges en carta, chips de notas y filtros activos */
+.product-in-cart-badge { font-weight: 700; }
+.note-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.note-chip {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: .74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.note-chip:hover { border-color: var(--red); }
+.note-chip[aria-pressed="true"] {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.pos-draft-total {
+  font-size: .72rem;
+  color: #6c5d55;
+  white-space: nowrap;
+}
+.active-order-filters { margin-bottom: 0; }
+
+/* Mejoras de cocina */
+.stage-picks-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kitchen-dash-list { display: grid; gap: 12px; }
+.kitchen-dash-card {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.kitchen-production-summary { background: #fffcf5; }
+.production-pill-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.production-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--warm);
+  border: 1px solid var(--line);
+  font-size: .84rem;
+  font-weight: 600;
+}
+.production-pill strong { color: var(--red-dark); }
+.kitchen-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.kitchen-filter-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+  font-size: .82rem;
+  font-weight: 650;
+}
+.kitchen-filter-btn:hover { background: rgba(255, 255, 255, .18); }
+.kitchen-filter-btn[aria-pressed="true"] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+  font-weight: 800;
+}
+.kitchen-order-card .btn,
+.touch-action-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.kitchen-order-delayed {
+  border-color: #dc3545 !important;
+  box-shadow: 0 0 0 2px rgba(220, 53, 69, .35), 0 6px 18px rgba(220, 53, 69, .18) !important;
+  background-color: #fff6f6;
+}
+.kitchen-order-delayed .card-header,
+.kitchen-order-delayed .card-footer {
+  background-color: #fff6f6 !important;
+}
+
+@media (max-width: 767.98px) {
+  .stage-picks-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+  .table-map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .table-tile { padding: 7px 8px; }
+  .pos-shortcuts { gap: 4px; }
+  .pos-shortcuts button { padding-inline: 4px; font-size: .74rem; gap: 4px; }
+  .ready-orders-list { grid-template-columns: 1fr; }
+}

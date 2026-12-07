@@ -1,8 +1,9 @@
 import test from "node:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { catalog, ORDER_PHONE } from "../assets/js/catalog.js";
 import { sanitizeCart, cartSubtotal, formatOrderMessage } from "../assets/js/menu.js";
+import { syncAccessibilityWidget } from "../assets/js/accessibility.js";
 
 test("la carta tiene productos y un teléfono peruano para pedidos", () => {
   assert.equal(catalog.length, 90);
@@ -96,4 +97,20 @@ test("RF-06 y RF-04: valida nombre de cliente con letras y soporta todos los med
     const msg = formatOrderMessage(cart, { name: "María O'Connor", phone: "987654321", address: "Jr. Lima 100", payment });
     assert.match(msg, new RegExp(`Forma de pago: ${payment}`));
   }
+});
+
+test("syncAccessibilityWidget(false) no lanza error sin DOM y limpia si existe", () => {
+  assert.doesNotThrow(() => syncAccessibilityWidget(false));
+  assert.doesNotThrow(() => syncAccessibilityWidget(true));
+});
+
+test("accessibility.js cumple estructura limpia, sin IDs duplicados ni setInterval", () => {
+  const source = readFileSync(new URL("../assets/js/accessibility.js", import.meta.url), "utf8");
+  assert.match(source, /export\s+function\s+syncAccessibilityWidget\b/);
+  assert.match(source, /#bgm-a11y-reset/);
+  assert.equal((source.match(/id="bgm-a11y-close"/g) || []).length, 1);
+  assert.doesNotMatch(source, /\bsetInterval\b/);
+  assert.doesNotMatch(source, /Comic Sans MS/i);
+  assert.match(source, /html\.bgm-a11y-contrast-dark/);
+  assert.match(source, /html\.bgm-a11y-contrast-light/);
 });

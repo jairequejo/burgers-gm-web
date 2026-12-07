@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-PE">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' https://*.supabase.co data: blob:; font-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self';">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#291b17">
   <meta name="description" content="Sistema de gestión de pedidos, ventas e inventario de BURGER'S G&M.">
@@ -10,7 +11,7 @@
   <script src="../assets/js/portal-pwa.js"></script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
   <link rel="stylesheet" href="../assets/css/panel.css">
 </head>
 <body class="bg-light login-mode">
@@ -22,7 +23,7 @@
             <div class="row g-0">
               <div class="col-lg-5 login-brand-panel">
                 <div class="login-brand-content">
-                  <img class="login-brand-logo" src="../assets/images/logo-burgers-gm.png" alt="Logo de Burger's G&amp;M">
+                  <img class="login-brand-logo" src="../assets/images/web/logo.webp" width="120" height="119" alt="Logo de Burger's G&amp;M">
                   <strong class="login-brand-title">Burger’s G&amp;M</strong>
                   <div class="login-brand-location"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Cajamarca, Perú</div>
                 </div>
@@ -77,20 +78,20 @@
       <button class="shell-button d-none d-lg-inline-grid" id="railToggle" type="button" aria-controls="desktopSidebar" aria-label="Contraer menú lateral" aria-expanded="true"><i class="bi bi-layout-sidebar-inset"></i></button>
       <span class="workspace-section" id="workspaceArea"></span><i class="bi bi-chevron-right path-divider" aria-hidden="true"></i><strong id="workspacePage"></strong>
     </div>
-    <div class="profile-tools"><div id="syncStatusBar" class="sync-status-bar d-none" aria-live="polite"><span id="syncStatusText" class="badge text-bg-warning"></span><button type="button" class="btn btn-sm btn-outline-secondary d-none" id="syncNowButton"><i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Sincronizar</button></div><button type="button" class="shell-button" id="reloadShift" aria-label="Actualizar datos del turno" title="Actualizar datos del turno"><i class="bi bi-arrow-clockwise"></i></button><span class="workspace-clock"><i class="bi bi-clock" aria-hidden="true"></i><time id="liveClock"></time></span>
+    <div class="profile-tools"><div id="syncStatusBar" class="sync-status-bar d-none" aria-live="polite"><span id="syncStatusText" class="badge text-bg-warning"></span><button type="button" class="btn btn-sm btn-outline-secondary d-none" id="syncNowButton"><i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Sincronizar</button></div><button type="button" class="shell-button" id="soundToggleButton" aria-label="Silenciar alertas de sonido" aria-pressed="true" title="Alertas sonoras activadas"><i class="bi bi-volume-up-fill" aria-hidden="true"></i></button><div class="dropdown alerts-dropdown"><button type="button" class="shell-button position-relative" id="alertsDropdownButton" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Alertas del turno" title="Alertas del turno"><i class="bi bi-bell" aria-hidden="true"></i><span id="alertsUnreadBadge" class="alerts-unread-badge d-none">0</span></button><div class="dropdown-menu dropdown-menu-end shadow-sm alerts-dropdown-menu p-0" id="alertsDropdownMenu" aria-labelledby="alertsDropdownButton"><div class="alerts-menu-header d-flex justify-content-between align-items-center px-3 py-2 border-bottom"><strong class="small">Alertas del turno</strong><button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="alertsMarkReadButton">Marcar leídas</button></div><div id="alertsList" class="alerts-list"><div class="alerts-empty small text-secondary p-3 text-center">Sin alertas nuevas en este turno.</div></div><div class="alerts-menu-footer d-flex flex-wrap gap-2 px-3 py-2 border-top bg-light rounded-bottom"><button type="button" class="btn btn-outline-secondary btn-sm flex-fill" id="alertsTestSoundButton"><i class="bi bi-volume-up me-1" aria-hidden="true"></i>Probar sonido</button><button type="button" class="btn btn-outline-primary btn-sm flex-fill" id="alertsBrowserPermButton"><i class="bi bi-bell me-1" aria-hidden="true"></i>Activar avisos del navegador</button></div></div></div><button type="button" class="shell-button" id="reloadShift" aria-label="Actualizar datos del turno" title="Actualizar datos del turno"><i class="bi bi-arrow-clockwise"></i></button><span class="workspace-clock"><i class="bi bi-clock" aria-hidden="true"></i><time id="liveClock"></time></span>
       <div class="dropdown"><button class="account-toggle" data-bs-toggle="dropdown" aria-label="Opciones de cuenta" aria-expanded="false">
         <span class="avatar"></span><span class="account-info"><strong id="activeUser"></strong><small id="activeRole"></small></span><i class="bi bi-chevron-down"></i></button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-sm"><li><a id="stationAppLink" class="dropdown-item" target="_blank" rel="noopener" href="./"><i class="bi bi-phone me-2"></i>App del puesto</a></li><li><button class="dropdown-item" id="logoutButton"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button></li></ul>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm"><li><a id="stationAppLink" class="dropdown-item" target="_blank" rel="noopener noreferrer" href="./"><i class="bi bi-phone me-2"></i>App del puesto</a></li><li><button class="dropdown-item" id="logoutButton"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button></li></ul>
       </div>
     </div>
   </header>
   <aside class="sidebar rail d-none d-lg-flex" id="desktopSidebar">
-    <a class="rail-brand" href="#" data-page="dashboard" aria-label="Burger’s G&M · Inicio"><img src="../assets/images/logo-burgers-gm.png" width="48" height="48" alt=""><span><strong>Burger’s G&amp;M</strong><small>Portal del equipo</small></span></a>
+    <a class="rail-brand" href="#" data-page="dashboard" aria-label="Burger’s G&M · Inicio"><img src="../assets/images/web/logo.webp" width="48" height="48" alt=""><span><strong>Burger’s G&amp;M</strong><small>Portal del equipo</small></span></a>
     <nav id="desktopNavigation" class="rail-nav" aria-label="Navegación principal"></nav>
     <div class="rail-location" title="Local de Cajamarca"><i class="bi bi-shop-window" aria-hidden="true"></i><span><small>Sucursal</small><b>Cajamarca, Perú</b></span></div>
   </aside>
   <aside class="offcanvas offcanvas-start rail mobile-sidebar" tabindex="-1" id="mobileSidebar" aria-label="Navegación del equipo">
-    <div class="rail-mobile-head"><a class="rail-brand" href="#" data-page="dashboard" aria-label="Burger’s G&M · Inicio"><img src="../assets/images/logo-burgers-gm.png" width="48" height="48" alt=""><span><strong>Burger’s G&amp;M</strong><small>Portal del equipo</small></span></a><button class="shell-button" data-bs-dismiss="offcanvas" aria-label="Cerrar menú"><i class="bi bi-x-lg"></i></button></div>
+    <div class="rail-mobile-head"><a class="rail-brand" href="#" data-page="dashboard" aria-label="Burger’s G&M · Inicio"><img src="../assets/images/web/logo.webp" width="48" height="48" alt=""><span><strong>Burger’s G&amp;M</strong><small>Portal del equipo</small></span></a><button class="shell-button" data-bs-dismiss="offcanvas" aria-label="Cerrar menú"><i class="bi bi-x-lg"></i></button></div>
     <nav id="mobileNavigation" class="rail-nav" aria-label="Navegación móvil"></nav>
     <div class="rail-location" title="Local de Cajamarca"><i class="bi bi-shop-window" aria-hidden="true"></i><span><small>Sucursal</small><b>Cajamarca, Perú</b></span></div>
   </aside>

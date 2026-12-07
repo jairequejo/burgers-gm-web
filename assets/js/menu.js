@@ -1,8 +1,9 @@
-import { configured, publicMenu } from "./database.js";
+import { configured, publicConfig, publicMenu } from "./database.js";
 import { catalog as printedMenu, categories, ORDER_PHONE } from "./catalog.js";
+import { syncAccessibilityWidget } from "./accessibility.js";
 
 let catalog = printedMenu;
-let menuError = "";
+let menuFallbackNotice = "";
 let byId = new Map(catalog.map((item) => [item.id, item]));
 // IDs cambiaron al catálogo de la carta fotografiada: no reutilizar carritos v1.
 const STORAGE_KEY = "burgers-gm-cart-v2";
@@ -106,17 +107,24 @@ if (typeof document !== "undefined") {
   }
 }
 
+if (typeof document !== "undefined") {
+  publicConfig()
+    .then((cfg) => syncAccessibilityWidget(Boolean(cfg?.showAccessibility)))
+    .catch(() => syncAccessibilityWidget(false));
+}
+
 if (configured && typeof document !== "undefined") {
+  const positions = new Map(printedMenu.map((item, index) => [item.id, index]));
   try {
     // La carta impresa sigue accesible durante la instalación inicial de la migración.
-    catalog = await publicMenu() ?? printedMenu;
-    const positions = new Map(printedMenu.map((item,index)=>[item.id,index]));
-    catalog.sort((a,b)=>(positions.get(a.id) ?? Infinity)-(positions.get(b.id) ?? Infinity));
+    catalog = (await publicMenu()) ?? printedMenu;
+    catalog.sort((a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity));
     byId = new Map(catalog.map((item) => [item.id, item]));
   } catch {
-    catalog = [];
-    byId = new Map();
-    menuError = "No se pudo cargar la carta. Vuelve a intentar o consulta al local por WhatsApp.";
+    catalog = printedMenu;
+    catalog.sort((a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity));
+    byId = new Map(catalog.map((item) => [item.id, item]));
+    menuFallbackNotice = "Mostrando carta referencial local.";
   }
 }
 
@@ -288,7 +296,6 @@ if (typeof document !== "undefined") {
   }
   document.querySelector(".feature-picker").addEventListener("click",event=>selectFeature(event.target.closest("[data-feature]")));
   function persist() {
-    if (menuError) return;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cart)); }
     catch { /* El carrito funciona durante la visita aunque el navegador bloquee el almacenamiento. */ }
   }
@@ -359,9 +366,10 @@ if (typeof document !== "undefined") {
       card.append(copy, actions);
       grid.append(card);
     }
-    $("resultCount").hidden = Boolean(menuError);
-    $("resultCount").textContent = `${visible.length} ${visible.length === 1 ? "producto" : "productos"}`;
-    $("emptyResults").hidden = Boolean(menuError) || visible.length !== 0;
+    const countText = `${visible.length} ${visible.length === 1 ? "producto" : "productos"}`;
+    $("resultCount").hidden = false;
+    $("resultCount").textContent = menuFallbackNotice ? `${countText} · ${menuFallbackNotice}` : countText;
+    $("emptyResults").hidden = visible.length !== 0;
   }
 
   function renderCart() {
@@ -553,12 +561,7 @@ if (typeof document !== "undefined") {
   else {
     $("featureAdd").hidden=true;
     $("hero-title").textContent="Burger’s G&M";
-    $("featureDescription").textContent=menuError || "Consulta la carta disponible del local.";
-  }
-  if (menuError) {
-    grid.textContent = menuError;
-    $("emptyResults").hidden = true;
-    $("resultCount").hidden = true;
+    $("featureDescription").textContent="Consulta la carta disponible del local.";
   }
   if (location.hash === "#carrito") openCart(null);
 }
@@ -568,7 +571,7 @@ if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController || reloading) return;
-    if (document.querySelector("#cartDrawer[open]")) return;
+    if (document.querySelector("#carrito[open]")) return;
     reloading = true;
     location.reload();
   });

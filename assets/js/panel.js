@@ -1,8 +1,10 @@
-import { db, result, rpc, productFromRow, loadShift } from "./database.js";
+import { db, result, rpc, productFromRow, loadShift, readCachedPublicConfig, publicConfig, updatePublicConfig } from "./database.js";
 import { openProductEditor } from "./products.js";
 import { exportSales } from "./sales-export.js";
 import { categories as menuCategories } from "./catalog.js";
 import { enqueueOfflineOp, flushOfflineQueue, getOfflineQueue, isNetworkFailure } from "./offline-queue.js";
+import { syncAccessibilityWidget } from "./accessibility.js";
+import { detectShiftEvents, createNotificationManager } from "./notifications.js";
 
 const SHIFT_CACHE_KEY = "burgers-gm-shift-cache-v1";
 const OFFLINE_RPCS = new Set(["avanzar_pedido", "reportar_incidencia", "cobrar_pedido"]);
@@ -16,6 +18,12 @@ const OFFLINE_STATUS_MAP = {
   cancelado: "Cancelado"
 };
 let syncingQueue = false;
+let hasShiftBaseline = false;
+let prevSnapshot = null;
+let shiftChannel = null;
+let realtimeDebounceTimer = null;
+let kitchenFilter = "Activos";
+let activeOrdersFilter = "Todos";
 function localDateISO(daysOffset = 0) {
   const today = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Lima",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const date = new Date(today + "T12:00:00Z");
@@ -104,7 +112,8 @@ function applyOfflineOpLocally(op) {
   }
 }
 function applyQueuedOpsLocally() {
-  for (const op of getOfflineQueue()) {
+  const userId = profile?.usuario;
+  for (const op of getOfflineQueue(undefined, userId)) {
     applyOfflineOpLocally(op);
   }
 }
@@ -114,7 +123,7 @@ function updateSyncStatus() {
   const btn = document.getElementById("syncNowButton");
   if (!bar || !text || !btn) return;
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-  const pendingCount = getOfflineQueue().length;
+  const pendingCount = profile?.usuario ? getOfflineQueue(undefined, profile.usuario).length : 0;
   if (!offline && pendingCount === 0) {
     bar.classList.add("d-none");
     return;
@@ -134,22 +143,23 @@ function updateSyncStatus() {
   btn.disabled = offline || syncingQueue;
 }
 async function syncOfflineQueue({ silent = false } = {}) {
-  if (!model.sessionActive || syncingQueue) return;
+  const userId = profile?.usuario;
+  if (!model.sessionActive || !userId || syncingQueue) return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     updateSyncStatus();
     return;
   }
-  if (getOfflineQueue().length === 0) {
+  if (getOfflineQueue(undefined, userId).length === 0) {
     updateSyncStatus();
     return;
   }
   syncingQueue = true;
   updateSyncStatus();
   try {
-    const outcome = await flushOfflineQueue((op) => rpc(op.rpcName, op.args));
+    const outcome = await flushOfflineQueue((op) => rpc(op.rpcName, op.args), { userId });
     if (outcome.synced > 0) {
       await refresh({ notifyOffline: false });
-      renderPage();
+      if (!shouldPauseDomRender()) renderPage();
       showToast(`${outcome.synced} operación(es) sincronizada(s) con Supabase`, "success");
     }
     if (outcome.failed.length > 0 && !silent) {
@@ -163,6 +173,39 @@ async function syncOfflineQueue({ silent = false } = {}) {
     updateSyncStatus();
   }
 }
+function cloneShiftItem(item) {
+  return item && typeof item === "object" ? { ...item } : item;
+}
+function captureShiftBaseline() {
+  const visibleOrders = model.currentRole === "delivery" ? getVisibleOrders() : model.orders;
+  return {
+    checkedAt: Date.now(),
+    orders: (visibleOrders || []).map((order) => ({
+      ...order,
+      items: Array.isArray(order.items) ? order.items.map(cloneShiftItem) : []
+    })),
+    stockIncidents: (model.stockIncidents || []).map(cloneShiftItem),
+    deliveryIncidents: (model.deliveryIncidents || []).map(cloneShiftItem),
+    inventory: (model.inventory || []).map(cloneShiftItem)
+  };
+}
+function processShiftNotifications() {
+  if (!model.sessionActive || !model.currentRole) return;
+  const currentBaseline = captureShiftBaseline();
+  if (!hasShiftBaseline || !prevSnapshot) {
+    prevSnapshot = currentBaseline;
+    hasShiftBaseline = true;
+    return;
+  }
+  const events = detectShiftEvents(prevSnapshot, currentBaseline, model.currentRole, currentBaseline.checkedAt, kitchenWaitLimitMinutes);
+  prevSnapshot = currentBaseline;
+  if (!events.length) return;
+  const added = notifications.push(events);
+  for (const ev of added.slice(0, 2)) {
+    const toastType = ev.kind === "ready" ? "success" : ev.kind === "warning" ? "warning" : "info";
+    showToast(`${ev.title}: ${ev.message}`, toastType);
+  }
+}
 async function refresh({ notifyOffline = true } = {}) {
   const current = profile;
   const today = localDateISO();
@@ -173,20 +216,29 @@ async function refresh({ notifyOffline = true } = {}) {
       Object.assign(model, cached);
       applyQueuedOpsLocally();
       updateSyncStatus();
+      processShiftNotifications();
       if (notifyOffline) showToast("Modo sin conexión: mostrando datos guardados del turno.", "warning");
       return;
     }
     throw new Error("Sin conexión y sin datos guardados del turno.");
   }
   try {
-    const [snapshot, todaySales] = await Promise.all([loadShift(current, model.salesFilter),
-      current.rol === "admin" ? rpc("ventas_intervalo", { desde: today, hasta: today }) : []]);
+    const [snapshot, todaySales, freshPublicCfg] = await Promise.all([
+      loadShift(current, model.salesFilter),
+      current.rol === "admin" ? rpc("ventas_intervalo", { desde: today, hasta: today }) : [],
+      publicConfig().catch(() => null)
+    ]);
     snapshot.todaySales = todaySales;
     if (current !== profile) return;
+    if (freshPublicCfg) {
+      model.publicConfig = freshPublicCfg;
+      syncAccessibilityWidget(Boolean(freshPublicCfg.showAccessibility));
+    }
     saveShiftCache(current.usuario, snapshot);
     Object.assign(model, snapshot);
     applyQueuedOpsLocally();
     updateSyncStatus();
+    processShiftNotifications();
   } catch (error) {
     if (isNetworkFailure(error)) {
       const cached = readShiftCache(current.usuario);
@@ -195,6 +247,7 @@ async function refresh({ notifyOffline = true } = {}) {
         Object.assign(model, cached);
         applyQueuedOpsLocally();
         updateSyncStatus();
+        processShiftNotifications();
         if (notifyOffline) showToast("Modo sin conexión: mostrando datos guardados del turno.", "warning");
         return;
       }
@@ -244,11 +297,12 @@ async function operation(task, onError) {
   }
 }
 function queueOfflineCommit(name, args, done) {
+  const userId = profile?.usuario;
   const id = name === "reportar_incidencia"
     ? `${args.p_pedido}:${Date.now()}:${crypto.randomUUID()}`
     : `${args.p_pedido}:${args.p_destino || args.p_medio || name}`;
-  const op = { id, rpcName: name, args, summary: name };
-  enqueueOfflineOp(op);
+  const op = { id, rpcName: name, args, summary: name, userId };
+  enqueueOfflineOp(op, undefined, userId);
   applyOfflineOpLocally(op);
   done?.();
   renderPage();
@@ -313,7 +367,8 @@ const model = {
     { id: "users", label: "Usuarios", icon: "bi-people" },
     { id: "reports", label: "Reportes", icon: "bi-bar-chart-line" }
   ],
-  products: [], orders: [], inventory: [], sales: [], users: []
+  products: [], orders: [], inventory: [], sales: [], users: [],
+  publicConfig: readCachedPublicConfig()
 };
 
 
@@ -414,8 +469,8 @@ function statusPill(status, pendingSync = false) {
 
 function orderRows(orders) {
   if (!orders.length) return `<tr><td colspan="6"><div class="empty-state">${icon("bi-inbox")}No hay pedidos que coincidan con los filtros.</div></td></tr>`;
-  return orders.map((order) => `<tr>
-    <td class="fw-semibold">${safe(order.id)}</td><td>${safe(order.customer)}<div class="text-secondary small">${safe(order.channel)}</div></td>
+  return orders.map((order, idx) => `<tr>
+    <td class="fw-semibold">${safe(formatOrderCode(order.id, idx))}</td><td>${safe(order.customer)}<div class="text-secondary small">${safe(order.channel)}</div></td>
     <td>${safe(order.product)}</td><td>${safe(order.time)}</td><td>${statusPill(order.status, order.pendingSync)}</td>
     <td class="text-end fw-semibold">${money(order.total)}</td>
   </tr>`).join("");
@@ -475,12 +530,20 @@ function collectionButton(order) {
   return `<button type="button" class="btn btn-primary btn-sm" data-collect="${safe(order.id)}">Registrar cobro</button>`;
 }
 
+function updateAccessibilityToggleLabel(enabled) {
+  const statusEl = document.getElementById("accessibilityWidgetStatus");
+  if (statusEl) {
+    statusEl.textContent = enabled ? "Activado" : "Desactivado (predeterminado)";
+  }
+}
+
 function dashboardView() {
   if (model.currentRole !== "admin") return staffDashboardView();
   const sales = model.todaySales || [];
   const critical = model.inventory.filter(i => i.stock <= i.minimum);
   const incidents = [...model.stockIncidents.map(i => ({...i, area: "Cocina"})),
     ...model.deliveryIncidents.map(i => ({...i, area: "Delivery"}))].sort((a,b) => b.createdAt - a.createdAt);
+  const a11yEnabled = Boolean(model.publicConfig?.showAccessibility);
   const figures = [
     ["Caja de hoy", money(sales.reduce((total,sale) => total + sale.total, 0)), "sales", "bi-wallet2"],
     ["Pedidos activos", model.orders.filter(o => queueGroups.Todos.includes(o.status)).length, "orders", "bi-receipt"],
@@ -503,22 +566,135 @@ function dashboardView() {
         ${critical.map(i => `<div class="stock-line"><b>${safe(i.name)}</b><span>${i.stock} / mín. ${i.minimum} ${safe(i.unit)}</span></div>`).join("") || "<p>Todos los insumos están sobre el mínimo.</p>"}
         <button class="text-action" data-page="inventory">Ir a abastecimiento ${icon("bi-arrow-right")}</button></section>
         <section class="work-panel"><h2>Incidencias del equipo</h2>
-        ${incidents.map((i, idx) => `<div class="shift-incident"><b>${safe(i.area)} · ${safe(formatOrderCode(i.orderId, idx))}</b><p>${safe([i.ingredient, i.level, i.detail].filter(Boolean).join(" · "))}</p></div>`).join("") || "<p>Cocina y delivery aún no han reportado incidencias.</p>"}</section></div></div>`;
+        ${incidents.map((i, idx) => `<div class="shift-incident"><b>${safe(i.area)} · ${safe(formatOrderCode(i.orderId, idx))}</b><p>${safe([i.ingredient, i.level, i.detail].filter(Boolean).join(" · "))}</p></div>`).join("") || "<p>Cocina y delivery aún no han reportado incidencias.</p>"}</section>
+        <section class="work-panel public-settings-panel"><h2>Ajustes de la web pública</h2>
+          <div class="form-check form-switch public-setting-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="toggleAccessibilityWidget" ${a11yEnabled ? "checked" : ""}>
+            <label class="form-check-label" for="toggleAccessibilityWidget">
+              <span class="d-block fw-semibold">Botón flotante de accesibilidad en carta y portal</span>
+              <small id="accessibilityWidgetStatus" class="text-secondary">${a11yEnabled ? "Activado" : "Desactivado (predeterminado)"}</small>
+            </label>
+          </div>
+        </section></div></div>`;
 }
 
 const shiftStages = {
   waiter: [["Pendiente", "Por atender"], ["En preparación", "En cocina"], ["Listo", "Por despachar"]],
-  cook: [["Pendiente", "Por preparar"], ["En preparación", "En preparación"], ["Listo", "Listos"]],
+  cook: [["Pendiente", "Por preparar"], ["En preparación", "En preparación"], ["Demorados", "Demorados ≥15m"], ["Listo", "Listos"]],
   delivery: [["Listo", "Por recoger"], ["En camino", "En camino"], ["Entregado", "Entregados"]]
 };
 let stageFilter = "";
+
+function readyOrdersBanner() {
+  if (!["waiter", "admin"].includes(model.currentRole)) return "";
+  const ready = getVisibleOrders().filter((order) => order.status === "Listo" && order.channel !== "Delivery" && !order.paid);
+  if (!ready.length) return "";
+  return `<section class="ready-orders-banner mb-4" aria-label="Pedidos listos para entregar o cobrar">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <div class="d-flex align-items-center gap-2">
+        <span class="ready-banner-icon">${icon("bi-bell-fill")}</span>
+        <div>
+          <h2 class="h6 fw-bold mb-0">Listos para entregar / cobrar</h2>
+          <div class="small text-secondary">${ready.length} ${ready.length === 1 ? "pedido listo" : "pedidos listos"} en barra</div>
+        </div>
+      </div>
+    </div>
+    <div class="ready-orders-list">
+      ${ready.map((order, idx) => `<div class="ready-order-chip">
+        <div class="ready-order-meta">
+          <strong>${safe(formatOrderCode(order.id, idx))}</strong>
+          <span>${safe(order.channel)} · ${safe(formatCustomerName(order.customer))}</span>
+          <small class="fw-semibold text-danger">${money(order.total)}</small>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm touch-action-btn" data-collect="${safe(order.id)}">Registrar cobro</button>
+      </div>`).join("")}
+    </div>
+  </section>`;
+}
+
+function cookDashboardOrders(visible) {
+  const active = visible.filter((order) => ["Pendiente", "En preparación", "Listo"].includes(order.status));
+  const filtered = active.filter((order) => {
+    if (!stageFilter) return true;
+    if (stageFilter === "Demorados") {
+      return ["Pendiente", "En preparación"].includes(order.status) && kitchenWaitMinutes(order) >= kitchenWaitLimitMinutes;
+    }
+    return order.status === stageFilter;
+  });
+  const priority = { "Pendiente": 0, "En preparación": 1, "Listo": 2 };
+  filtered.sort((a, b) => (priority[a.status] ?? 9) - (priority[b.status] ?? 9) || Number(a.createdAt || 0) - Number(b.createdAt || 0));
+  return filtered;
+}
+
 function staffDashboardView() {
   const stages = shiftStages[model.currentRole];
   const visible = getVisibleOrders();
+  if (model.currentRole === "cook") {
+    const orders = cookDashboardOrders(visible);
+    const delayedCount = visible.filter((order) =>
+      ["Pendiente", "En preparación"].includes(order.status) && kitchenWaitMinutes(order) >= kitchenWaitLimitMinutes
+    ).length;
+    const incidents = [...model.stockIncidents].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 3);
+    const incidentAlerts = incidents.length
+      ? `<div class="alert alert-danger border-0 mb-3"><strong>${icon("bi-exclamation-octagon-fill", "me-2")}Incidencias de cocina</strong><ul class="mb-0 mt-2">${incidents.map((incident, idx) => `<li>${safe(incident.detail)} · ${safe(formatOrderCode(incident.orderId, idx))}</li>`).join("")}</ul></div>`
+      : "";
+    return `${stationHeader()}
+      <section class="station-agenda work-panel">
+        ${incidentAlerts}
+        <div class="agenda-title">
+          <h2>Comandas del turno</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary btn-sm touch-action-btn" data-page="orders">${icon("bi-fire", "me-1")}Abrir monitor</button>
+            <button class="agenda-all" data-stage="" aria-pressed="${!stageFilter}">Ver todas</button>
+          </div>
+        </div>
+        <div class="stage-picks stage-picks-4">
+          ${stages.map(([status, label]) => {
+            const count = status === "Demorados"
+              ? delayedCount
+              : visible.filter((order) => order.status === status).length;
+            return `<button data-stage="${status}" aria-pressed="${stageFilter === status}"><span>${label}</span><strong>${count}</strong></button>`;
+          }).join("")}
+        </div>
+        <div class="kitchen-dash-list">
+          ${orders.length ? orders.map((order, idx) => {
+            const wait = kitchenWaitMinutes(order);
+            const isReady = order.status === "Listo";
+            const delayed = !isReady && wait >= kitchenWaitLimitMinutes;
+            const customerName = isNamedCustomer(order.customer) ? order.customer.trim() : "";
+            const nextLabel = order.status === "Pendiente" ? "Iniciar preparación" : order.status === "En preparación" ? "Marcar como listo" : "";
+            return `<article class="kitchen-dash-card ${delayed ? "kitchen-order-delayed" : ""}">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <div>
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <strong>${safe(formatOrderCode(order.id, idx))}</strong>
+                    <span class="badge text-bg-light border">${safe(kitchenChannelLabel(order.channel))}</span>
+                    ${statusPill(order.status, order.pendingSync)}
+                  </div>
+                  <div class="small text-secondary mt-1">${safe(order.time)}${customerName ? ` · ${safe(customerName)}` : ""}</div>
+                </div>
+                ${isReady
+                  ? '<span class="badge kitchen-wait bg-success">Listo para despacho</span>'
+                  : `<span class="badge kitchen-wait ${delayed ? "bg-danger text-white" : "bg-warning text-dark"}" data-order-wait="${safe(order.id)}">${wait} min esperando</span>`}
+              </div>
+              <p class="mb-2 mt-2 small fw-semibold">${safe(order.product)}</p>
+              ${order.items?.filter((i) => i.note).map((i) => `<div class="alert alert-warning py-1 px-2 mb-2 small">${icon("bi-exclamation-triangle-fill", "me-1")}${safe(i.name)}: ${safe(i.note)}</div>`).join("") || ""}
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                ${nextLabel ? `<button type="button" class="btn ${order.status === "Pendiente" ? "btn-danger" : "btn-success"} btn-sm touch-action-btn" data-kitchen-advance="${safe(order.id)}">${icon(order.status === "Pendiente" ? "bi-fire" : "bi-check2-circle", "me-1")}${nextLabel}</button>` : ""}
+                <button type="button" class="btn btn-outline-danger btn-sm touch-action-btn" data-report-order="${safe(order.id)}" data-bs-toggle="modal" data-bs-target="#stockIncidentModal">${icon("bi-exclamation-triangle", "me-1")}Incidencia</button>
+              </div>
+            </article>`;
+          }).join("") : "<p class='queue-empty'>No hay comandas en esta etapa del turno.</p>"}
+        </div>
+      </section>`;
+  }
+
   const orders = visible.filter(order => stageFilter ? order.status === stageFilter : stages.some(([status]) => status === order.status));
   orders.sort((a, b) => Number(a.status === "Entregado") - Number(b.status === "Entregado") ||
     Number(a.createdAt || 0) - Number(b.createdAt || 0));
-  return `${stationHeader()}<section class="station-agenda work-panel"><div class="agenda-title">
+  return `${stationHeader()}
+    ${model.currentRole === "waiter" ? `<div class="mt-3">${readyOrdersBanner()}</div>` : ""}
+    <section class="station-agenda work-panel"><div class="agenda-title">
     <h2>${model.currentRole === "delivery" ? "Entregas asignadas" : "Comandas del turno"}</h2>
     <div class="d-flex flex-wrap gap-2">${model.currentRole === "delivery" ? `<button type="button" class="btn btn-primary btn-sm" data-page="orders">${icon("bi-bicycle", "me-1")}Ver mis entregas</button>` : ""}<button class="agenda-all" data-stage="" aria-pressed="${!stageFilter}">Ver todas</button></div></div>
     <div class="stage-picks">${stages.map(([status,label]) => `<button data-stage="${status}" aria-pressed="${stageFilter === status}">
@@ -527,6 +703,63 @@ function staffDashboardView() {
       <small>${safe(model.currentRole === "delivery" ? order.address || formatCustomerName(order.customer) : order.channel)} · ${safe(order.time)}</small></span>
       ${statusPill(order.status, order.pendingSync)}${icon("bi-chevron-down")}</summary><div class="queue-detail"><p>${safe(order.product)} · ${safe(formatCustomerName(order.customer))}</p>
       ${collectionButton(order)}</div></details>`).join("") || "<p class='queue-empty'>No hay pedidos en esta etapa del turno.</p>"}</div></section>`;
+}
+
+const TABLE_MAP_CHANNELS = [
+  ...Array.from({ length: 10 }, (_, i) => ({
+    value: `Salón - Mesa ${String(i + 1).padStart(2, "0")}`,
+    label: `Mesa ${String(i + 1).padStart(2, "0")}`
+  })),
+  { value: "Para llevar", label: "Para llevar" },
+  { value: "Delivery", label: "Delivery" }
+];
+
+function channelStatusOnMap(channelValue) {
+  const active = getVisibleOrders().filter((order) => ["Pendiente", "En preparación", "Listo", "En camino"].includes(order.status));
+  const matching = active.filter((order) => {
+    const normalized = order.channel === "Delivery" || order.channel === "Para llevar"
+      ? order.channel
+      : normalizeOrderChannel(order.channel);
+    return normalized === channelValue;
+  });
+  if (matching.some((o) => o.status === "Listo")) return "Listo";
+  if (matching.length > 0) return "En cocina";
+  return "Libre";
+}
+
+function renderTableMap() {
+  const container = document.getElementById("tableMapGrid");
+  if (!container) return;
+  container.innerHTML = TABLE_MAP_CHANNELS.map(({ value, label }) => {
+    const status = channelStatusOnMap(value);
+    const statusClass = status === "Listo" ? "table-tile-ready" : status === "En cocina" ? "table-tile-cooking" : "table-tile-free";
+    const selected = model.comanda.channel === value;
+    return `<button type="button" class="table-tile ${statusClass} ${selected ? "is-selected" : ""}" data-select-channel="${safe(value)}" aria-pressed="${selected}">
+      <strong class="table-tile-name">${safe(label)}</strong>
+      <span class="table-tile-status">${status}</span>
+    </button>`;
+  }).join("");
+}
+
+const QUICK_NOTE_CHIPS = ["Sin cremas", "Ají aparte", "Sin ensalada", "Bien cocido", "Papas al hilo"];
+
+function noteHasChip(note, chip) {
+  const target = chip.toLowerCase();
+  return String(note || "")
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .includes(target);
+}
+
+function toggleNoteChip(note, chip) {
+  const target = chip.toLowerCase();
+  const parts = String(note || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const exists = parts.some((part) => part.toLowerCase() === target);
+  const next = exists ? parts.filter((part) => part.toLowerCase() !== target) : [...parts, chip];
+  return next.join(", ");
 }
 
 function orderEntryView() {
@@ -540,10 +773,25 @@ function orderEntryView() {
   const extraChannelOption = model.comanda.channel && !standardChannels.has(model.comanda.channel)
     ? `<option value="${safe(model.comanda.channel)}" selected>${safe(model.comanda.channel)}</option>`
     : "";
+  const activeFilterOptions = ["Todos", "Listos", "En cocina", "Pendientes"];
   return `${pageHeader("Carta y registro de pedidos", "Arma la comanda, agrega indicaciones y envíala a cocina.")}
+    <div id="readyOrdersBannerSlot">${readyOrdersBanner()}</div>
+    <section class="card border-0 shadow-sm mb-4 table-map-panel" aria-label="Mapa rápido de mesas">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h2 class="panel-title mb-0">Mapa rápido de mesas</h2>
+          <div class="table-map-legend small text-secondary">
+            <span class="legend-dot legend-free">Libre</span>
+            <span class="legend-dot legend-cooking">En cocina</span>
+            <span class="legend-dot legend-ready">Listo</span>
+          </div>
+        </div>
+        <div id="tableMapGrid" class="table-map-grid"></div>
+      </div>
+    </section>
     <nav class="pos-shortcuts d-lg-none" aria-label="Secciones del pedido">
       <button data-pos-section="posMenu">${icon("bi-grid")} Carta</button>
-      <button data-pos-section="posDraft">${icon("bi-basket")} Comanda <b id="draftQuantity"></b></button>
+      <button data-pos-section="posDraft">${icon("bi-basket")} Comanda <b id="draftQuantity">0</b> <span id="draftTotalBadge" class="pos-draft-total">${money(0)}</span></button>
       <button data-pos-section="posOrders">${icon("bi-receipt")} Activos</button>
     </nav>
     <div class="row g-4 align-items-start">
@@ -558,7 +806,7 @@ function orderEntryView() {
         <div class="card border-0 shadow-sm comanda-card">
           <div class="card-body">
             <div class="d-flex align-items-center justify-content-between mb-3">
-              <div><div class="eyebrow">NUEVO PEDIDO</div><h2 class="panel-title mb-0">${isEditing ? `Editar ${safe(model.comanda.editingOrderId)}` : "Comanda activa"}</h2></div>
+              <div><div class="eyebrow">NUEVO PEDIDO</div><h2 class="panel-title mb-0">${isEditing ? `Editar ${safe(formatOrderCode(model.comanda.editingOrderId))}` : "Comanda activa"}</h2></div>
               <span class="badge rounded-pill ${isEditing ? "text-bg-warning" : "text-bg-light"}">${isEditing ? "Pendiente" : "Borrador"}</span>
             </div>
             <label for="orderChannel" class="form-label small fw-semibold">Canal de atención</label>
@@ -588,7 +836,15 @@ function orderEntryView() {
       </div>
     </div>
     <div class="card border-0 shadow-sm mt-4 pos-section" id="posOrders" tabindex="-1">
-      <div class="card-body pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="panel-title mb-1">Pedidos activos</h2><p class="text-secondary small mb-0">Hamburguesas y pedidos en preparación no se pueden modificar ni cancelar.</p></div><span class="badge rounded-pill text-bg-light" id="activeOrderCount">0 activos</span></div>
+      <div class="card-body pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div><h2 class="panel-title mb-1">Pedidos activos</h2><p class="text-secondary small mb-0">Hamburguesas y pedidos en preparación no se pueden modificar ni cancelar.</p></div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="active-order-filters queue-filters mb-0" role="group" aria-label="Filtrar pedidos activos">
+            ${activeFilterOptions.map((opt) => `<button type="button" data-active-order-filter="${opt}" aria-pressed="${activeOrdersFilter === opt}">${opt}</button>`).join("")}
+          </div>
+          <span class="badge rounded-pill text-bg-light" id="activeOrderCount">0 activos</span>
+        </div>
+      </div>
       <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Pedido</th><th>Cliente</th><th>Canal</th><th>Detalle</th><th>Estado</th><th>Total</th><th class="text-end">Acciones</th></tr></thead><tbody id="activeOrderTableBody"></tbody></table></div>
     </div>`;
 }
@@ -599,19 +855,30 @@ function renderMenuProducts() {
     (model.comanda.category === "Todas" || product.category === model.comanda.category) &&
     `${product.name} ${product.category}`.toLowerCase().includes(search));
   const grid = document.getElementById("menuProductGrid");
+  if (!grid) return;
   if (!products.length) {
     grid.innerHTML = '<div class="col-12"><div class="empty-state"><i class="bi bi-search"></i>No hay productos para esta búsqueda.</div></div>';
     return;
   }
-  grid.innerHTML = products.map((product) => `<div class="col"><article class="card menu-product-card h-100 border">
+  const quantities = new Map(model.comanda.items.map((item) => [item.productId, item.quantity]));
+  grid.innerHTML = products.map((product) => {
+    const inCartQty = quantities.get(product.id) || 0;
+    return `<div class="col"><article class="card menu-product-card h-100 border">
     <div class="card-body d-flex flex-column">
-      <div class="d-flex justify-content-between align-items-start gap-2"><span class="product-thumb"><img src="${safe(product.image)}" alt="" loading="lazy" width="44" height="44"></span><span class="badge ${product.available ? "bg-success" : "bg-danger"}">${product.available ? "Disponible" : "Agotado"}</span></div>
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <span class="product-thumb"><img src="${safe(product.image)}" alt="" loading="lazy" width="44" height="44"></span>
+        <div class="d-flex flex-column align-items-end gap-1">
+          <span class="badge ${product.available ? "bg-success" : "bg-danger"}">${product.available ? "Disponible" : "Agotado"}</span>
+          ${inCartQty > 0 ? `<span class="badge text-bg-warning product-in-cart-badge">${inCartQty} en comanda</span>` : ""}
+        </div>
+      </div>
       <div class="mt-3"><h3 class="h6 fw-bold mb-1">${safe(product.name)}</h3><div class="small text-secondary">${safe(product.category)}</div></div>
       <div class="d-flex align-items-center justify-content-between gap-2 mt-auto pt-3"><span class="fw-bold">${money(product.price)}</span>
         <button type="button" class="btn btn-danger btn-sm" data-add-product="${safe(product.id)}" ${product.available && product.price != null ? "" : "disabled"}><i class="bi bi-plus-lg me-1"></i>Agregar</button>
       </div>
     </div>
-  </article></div>`).join("");
+  </article></div>`;
+  }).join("");
 }
 
 function comandaTotal() {
@@ -623,10 +890,14 @@ function comandaTotal() {
 
 function renderComanda() {
   const container = document.getElementById("comandaItems");
+  if (!container) return;
   const quantity = model.comanda.items.reduce((sum, item) => sum + item.quantity, 0);
+  const total = comandaTotal();
   document.getElementById("draftQuantity").textContent = quantity;
+  const draftTotalBadge = document.getElementById("draftTotalBadge");
+  if (draftTotalBadge) draftTotalBadge.textContent = money(total);
   document.getElementById("comandaItemCount").textContent = `${quantity} ${quantity === 1 ? "producto" : "productos"}`;
-  document.getElementById("comandaTotal").textContent = money(comandaTotal());
+  document.getElementById("comandaTotal").textContent = money(total);
   document.getElementById("sendComandaButton").disabled = model.comanda.items.length === 0;
   if (!model.comanda.items.length) {
     container.innerHTML = `<div class="empty-state comanda-empty">${icon("bi-basket")}Tu comanda está vacía.<span class="d-block small mt-1">Agrega productos desde la carta.</span></div>`;
@@ -646,6 +917,12 @@ function renderComanda() {
         <button type="button" class="btn btn-sm btn-link text-danger p-0" data-remove-cart-item="${safe(product.id)}">Quitar</button>
       </div>
       <label class="form-label small text-secondary mt-2 mb-1" for="note-${safe(product.id)}">Observaciones / variante para cocina</label>
+      <div class="note-chips mb-2" role="group" aria-label="Notas rápidas para ${safe(product.name)}">
+        ${QUICK_NOTE_CHIPS.map((chip) => {
+          const active = noteHasChip(item.note, chip);
+          return `<button type="button" class="note-chip" data-note-chip="${safe(chip)}" data-product-id="${safe(product.id)}" aria-pressed="${active}">${safe(chip)}</button>`;
+        }).join("")}
+      </div>
       <input id="note-${safe(product.id)}" class="form-control form-control-sm" data-item-note="${safe(product.id)}" maxlength="120" value="${safe(item.note)}" placeholder="Ej. sin cremas, ají aparte">
     </div>`;
   }).join("");
@@ -661,7 +938,14 @@ function canModifyOrder(order) {
 }
 
 function renderActiveOrders() {
-  const orders = getVisibleOrders().filter((order) => ["Pendiente", "En preparación", "Listo"].includes(order.status));
+  const statusMap = {
+    Todos: ["Pendiente", "En preparación", "Listo"],
+    Listos: ["Listo"],
+    "En cocina": ["En preparación"],
+    Pendientes: ["Pendiente"]
+  };
+  const allowed = statusMap[activeOrdersFilter] || statusMap.Todos;
+  const orders = getVisibleOrders().filter((order) => allowed.includes(order.status));
   document.getElementById("activeOrderCount").textContent = `${orders.length} ${orders.length === 1 ? "activo" : "activos"}`;
   document.getElementById("activeOrderTableBody").innerHTML = orders.length ? orders.map((order, idx) => {
     const editable = canModifyOrder(order);
@@ -681,10 +965,11 @@ function renderActiveOrders() {
         <button type="button" class="btn btn-outline-danger btn-sm ms-1" data-cancel-order="${safe(order.id)}" ${editable ? "" : "disabled"} title="${editable ? "Cancelar pedido" : "No se puede cancelar una hamburguesa o un pedido en preparación"}">${icon("bi-x-lg")}</button>
       </td>
     </tr>`;
-  }).join("") : '<tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt"></i>No hay pedidos activos.</div></td></tr>';
+  }).join("") : '<tr><td colspan="7"><div class="empty-state"><i class="bi bi-receipt"></i>No hay pedidos activos en este filtro.</div></td></tr>';
 }
 
 function updateOrderEntryView() {
+  renderTableMap();
   renderMenuProducts();
   renderComanda();
   renderActiveOrders();
@@ -750,21 +1035,35 @@ function kitchenWaitMinutes(order) {
   return Math.max(0, Math.floor((Date.now() - createdAt) / 60000));
 }
 
+function isNamedCustomer(customer) {
+  const name = String(customer || "").trim();
+  return Boolean(name) && name.toLowerCase() !== "cliente mostrador";
+}
+
 function kitchenOrderCard(order, idx = 0) {
   const wait = kitchenWaitMinutes(order);
-  const waitClass = wait >= kitchenWaitLimitMinutes ? "bg-danger text-white" : "bg-warning text-dark";
+  const isReady = order.status === "Listo";
+  const delayed = !isReady && wait >= kitchenWaitLimitMinutes;
+  const waitClass = delayed ? "bg-danger text-white" : "bg-warning text-dark";
   const borderClass = order.status === "Pendiente" ? "border-danger" : order.status === "En preparación" ? "border-warning" : "border-success";
   const channelClass = order.channel === "Delivery" ? "text-bg-primary" : order.channel === "Para llevar" ? "text-bg-secondary" : "text-bg-danger";
   const items = order.items?.length ? order.items : [{ name: order.product, quantity: 1, note: "" }];
   const orderIncidents = model.stockIncidents.filter((incident) => incident.orderId === order.id);
   const nextStatus = order.status === "Pendiente" ? "En preparación" : order.status === "En preparación" ? "Listo" : null;
   const nextLabel = order.status === "Pendiente" ? "Iniciar preparación" : order.status === "En preparación" ? "Marcar como listo" : "Comanda lista";
+  const customerName = isNamedCustomer(order.customer) ? order.customer.trim() : "";
   return `<div class="col">
-    <article class="card kitchen-order-card border-start border-4 ${borderClass} h-100">
+    <article class="card kitchen-order-card border-start border-4 ${borderClass} ${delayed ? "kitchen-order-delayed" : ""} h-100">
       <div class="card-header bg-white border-0 pb-0">
         <div class="d-flex justify-content-between align-items-start gap-2">
-          <div><h2 class="h5 fw-bold mb-2">#${safe(formatOrderCode(order.id, idx))}</h2><span class="badge ${channelClass}">${safe(kitchenChannelLabel(order.channel))}</span></div>
-          <span class="badge kitchen-wait ${waitClass}" data-order-wait="${safe(order.id)}">${wait} min esperando</span>
+          <div>
+            <h2 class="h5 fw-bold mb-2">#${safe(formatOrderCode(order.id, idx))}</h2>
+            <span class="badge ${channelClass}">${safe(kitchenChannelLabel(order.channel))}</span>
+            ${customerName ? `<div class="small fw-semibold text-secondary mt-2">${icon("bi-person", "me-1")}${safe(customerName)}</div>` : ""}
+          </div>
+          ${isReady
+            ? '<span class="badge kitchen-wait bg-success">Listo para despacho</span>'
+            : `<span class="badge kitchen-wait ${waitClass}" data-order-wait="${safe(order.id)}">${wait} min esperando</span>`}
         </div>
         <div class="d-flex justify-content-between align-items-center mt-3 small text-secondary"><span>Hora del pedido</span><span>${safe(order.time)}</span></div>
       </div>
@@ -774,10 +1073,10 @@ function kitchenOrderCard(order, idx = 0) {
         ${orderIncidents.map((incident) => `<div class="alert alert-danger py-1 px-2 mb-2 small"><i class="bi bi-exclamation-octagon-fill me-1"></i>${safe(incident.detail)}</div>`).join("")}
       </div>
       <div class="card-footer bg-white border-0 pt-0">
-        <button type="button" class="btn ${nextStatus ? "btn-danger" : "btn-outline-success"} w-100 mb-2" data-kitchen-advance="${safe(order.id)}" ${nextStatus ? "" : "disabled"}>
+        <button type="button" class="btn ${nextStatus ? "btn-danger" : "btn-outline-success"} w-100 mb-2 touch-action-btn" data-kitchen-advance="${safe(order.id)}" ${nextStatus ? "" : "disabled"}>
           <i class="bi ${order.status === "Pendiente" ? "bi-fire" : order.status === "En preparación" ? "bi-check2-circle" : "bi-check-all"} me-1"></i>${nextLabel}
         </button>
-        <button type="button" class="btn btn-outline-danger btn-sm w-100" data-report-order="${safe(order.id)}" data-bs-toggle="modal" data-bs-target="#stockIncidentModal">
+        <button type="button" class="btn btn-outline-danger btn-sm w-100 touch-action-btn" data-report-order="${safe(order.id)}" data-bs-toggle="modal" data-bs-target="#stockIncidentModal">
           <i class="bi bi-exclamation-triangle me-1"></i>Reportar Incidencia / Stock
         </button>
       </div>
@@ -785,23 +1084,74 @@ function kitchenOrderCard(order, idx = 0) {
   </div>`;
 }
 
+function kitchenProductionSummary(orders) {
+  const counts = new Map();
+  for (const order of orders) {
+    if (!["Pendiente", "En preparación"].includes(order.status)) continue;
+    const lines = order.items?.length ? order.items : [{ name: order.product, quantity: 1 }];
+    for (const line of lines) {
+      const name = String(line.name || order.product || "").trim();
+      if (!name) continue;
+      counts.set(name, (counts.get(name) || 0) + (Number(line.quantity) || 1));
+    }
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
 function kitchenMonitorView() {
-  const activeOrders = getVisibleOrders()
+  const priority = { "Pendiente": 0, "En preparación": 1, "Listo": 2 };
+  const allActive = getVisibleOrders()
     .filter((order) => ["Pendiente", "En preparación", "Listo"].includes(order.status))
-    .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
-  const pendingCount = activeOrders.filter((order) => order.status === "Pendiente").length;
-  const preparingCount = activeOrders.filter((order) => order.status === "En preparación").length;
+    .sort((a, b) => (priority[a.status] ?? 9) - (priority[b.status] ?? 9) || Number(a.createdAt || 0) - Number(b.createdAt || 0));
+  const pendingCount = allActive.filter((order) => order.status === "Pendiente").length;
+  const preparingCount = allActive.filter((order) => order.status === "En preparación").length;
+  const readyCount = allActive.filter((order) => order.status === "Listo").length;
+  const delayedCount = allActive.filter((order) => ["Pendiente", "En preparación"].includes(order.status) && kitchenWaitMinutes(order) >= kitchenWaitLimitMinutes).length;
+
+  const filteredOrders = allActive.filter((order) => {
+    if (kitchenFilter === "Pendientes") return order.status === "Pendiente";
+    if (kitchenFilter === "En preparación") return order.status === "En preparación";
+    if (kitchenFilter === "Listos") return order.status === "Listo";
+    if (kitchenFilter === "Demorados") {
+      return ["Pendiente", "En preparación"].includes(order.status) && kitchenWaitMinutes(order) >= kitchenWaitLimitMinutes;
+    }
+    return true;
+  });
+
+  const production = kitchenProductionSummary(allActive);
+  const filterButtons = [
+    ["Activos", `Activos (${allActive.length})`],
+    ["Pendientes", `Pendientes (${pendingCount})`],
+    ["En preparación", `En preparación (${preparingCount})`],
+    ["Listos", `Listos (${readyCount})`],
+    ["Demorados", `Demorados ≥15m (${delayedCount})`]
+  ];
+
   const incidents = [...model.stockIncidents].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 3);
   const incidentAlerts = incidents.length ? `<div class="alert alert-danger border-0 mb-3"><strong>${icon("bi-exclamation-octagon-fill", "me-2")}Incidencias de stock reportadas</strong><ul class="mb-0 mt-2">${incidents.map((incident, idx) => `<li>${safe(incident.detail)} · ${safe(formatOrderCode(incident.orderId, idx))}</li>`).join("")}</ul></div>` : "";
   return `${pageHeader("Monitor de cocina", "Prioriza las comandas por tiempo de espera y mantén el equipo al día.", `<span class="badge rounded-pill text-bg-success-subtle text-success py-2 px-3">${icon("bi-broadcast", "me-1")}En vivo</span>`)}
     ${incidentAlerts}
+    <section class="card border-0 shadow-sm mb-3 kitchen-production-summary">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h2 class="panel-title mb-0">Resumen de producción</h2>
+          <span class="small text-secondary">Platos pendientes + en preparación</span>
+        </div>
+        ${production.length
+          ? `<div class="production-pill-list">${production.map(([name, qty]) => `<span class="production-pill"><strong>${qty}×</strong> ${safe(name)}</span>`).join("")}</div>`
+          : '<p class="text-secondary small mb-0">No hay platos pendientes por preparar.</p>'}
+      </div>
+    </section>
     <div class="kitchen-board rounded-4 p-3 p-lg-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 text-light mb-3">
         <div><h2 class="h5 fw-bold mb-1">Comandas activas</h2><div class="small text-white-50">El tiempo cambia a alerta roja después de ${kitchenWaitLimitMinutes} minutos.</div></div>
-        <div class="d-flex flex-wrap gap-2"><span class="badge bg-warning text-dark">${pendingCount} pendientes</span><span class="badge bg-info text-dark">${preparingCount} en preparación</span><span class="badge bg-success">${activeOrders.filter((order) => order.status === "Listo").length} listos</span></div>
+        <div class="d-flex flex-wrap gap-2"><span class="badge bg-warning text-dark">${pendingCount} pendientes</span><span class="badge bg-info text-dark">${preparingCount} en preparación</span><span class="badge bg-success">${readyCount} listos</span>${delayedCount ? `<span class="badge bg-danger">${delayedCount} demorados</span>` : ""}</div>
+      </div>
+      <div class="kitchen-filters mb-3" role="group" aria-label="Filtrar comandas de cocina">
+        ${filterButtons.map(([key, label]) => `<button type="button" class="kitchen-filter-btn" data-kitchen-filter="${key}" aria-pressed="${kitchenFilter === key}">${safe(label)}</button>`).join("")}
       </div>
       <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" id="kitchenOrderGrid">
-        ${activeOrders.length ? activeOrders.map((order, idx) => kitchenOrderCard(order, idx)).join("") : '<div class="col-12"><div class="kitchen-empty text-center py-5"><i class="bi bi-check2-circle fs-1"></i><div class="mt-2">No hay comandas pendientes.</div></div></div>'}
+        ${filteredOrders.length ? filteredOrders.map((order, idx) => kitchenOrderCard(order, idx)).join("") : '<div class="col-12"><div class="kitchen-empty text-center py-5"><i class="bi bi-check2-circle fs-1"></i><div class="mt-2">No hay comandas en este filtro.</div></div></div>'}
       </div>
     </div>`;
 }
@@ -809,10 +1159,13 @@ function kitchenMonitorView() {
 function updateKitchenWaitTimers() {
   document.querySelectorAll("[data-order-wait]").forEach((timer) => {
     const order = model.orders.find((item) => item.id === timer.dataset.orderWait);
-    if (!order) return;
+    if (!order || order.status === "Listo") return;
     const wait = kitchenWaitMinutes(order);
+    const delayed = wait >= kitchenWaitLimitMinutes;
     timer.textContent = `${wait} min esperando`;
-    timer.className = `badge kitchen-wait ${wait >= kitchenWaitLimitMinutes ? "bg-danger text-white" : "bg-warning text-dark"}`;
+    timer.className = `badge kitchen-wait ${delayed ? "bg-danger text-white" : "bg-warning text-dark"}`;
+    const card = timer.closest(".kitchen-order-card, .kitchen-dash-card");
+    if (card) card.classList.toggle("kitchen-order-delayed", delayed);
   });
 }
 
@@ -939,7 +1292,7 @@ function salesReportResults() {
   </tr>`).join("") : '<tr><td colspan="6"><div class="empty-state"><i class="bi bi-receipt"></i>No hay ventas en el periodo seleccionado.</div></td></tr>';
   return `<div class="row g-3 mb-3">
       ${statCard("Total vendido en el periodo", money(total), "bi-cash-stack", "text-success bg-success-subtle", `${sales.length} ventas registradas`)}
-      ${byMethod.map((item) => statCard(item.method, money(item.total), item.method === "Efectivo" ? "bi-cash" : item.method === "Tarjeta" ? "bi-credit-card" : "bi-phone", item.method === "Efectivo" ? "text-primary bg-danger-subtle" : item.method === "Tarjeta" ? "text-info bg-info-subtle" : "text-warning bg-warning-subtle", "Total por medio de pago")).join("")}
+      ${byMethod.map((item) => statCard(safe(item.method), money(item.total), item.method === "Efectivo" ? "bi-cash" : item.method === "Tarjeta" ? "bi-credit-card" : "bi-phone", item.method === "Efectivo" ? "text-primary bg-danger-subtle" : item.method === "Tarjeta" ? "text-info bg-info-subtle" : "text-warning bg-warning-subtle", "Total por medio de pago")).join("")}
     </div>
     <div class="card border-0 shadow-sm">
       <div class="card-body pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="panel-title mb-1">Detalle de ventas y cuadre</h2><p class="text-secondary small mb-0">${safe(model.salesFilter.startDate)} al ${safe(model.salesFilter.endDate)}</p></div><button type="button" class="btn btn-primary btn-sm" id="downloadSalesXlsx">Descargar Excel (.xlsx)</button><button type="button" class="btn btn-outline-primary btn-sm" id="downloadSalesPdf"><i class="bi bi-file-earmark-pdf me-1"></i>Descargar Reporte PDF</button></div>
@@ -1066,14 +1419,139 @@ function downloadSalesReport() {
 
 function showToast(message, type = "success") {
   const toastRegion = document.getElementById("toastRegion");
+  if (!toastRegion) return;
+  while (toastRegion.children.length >= 3) {
+    toastRegion.firstElementChild?.remove();
+  }
   const toastElement = document.createElement("div");
   toastElement.className = `toast align-items-center text-bg-${type} border-0`;
   toastElement.setAttribute("role", "status");
-  toastElement.innerHTML = `<div class="d-flex"><div class="toast-body">${icon(type === "success" ? "bi-check-circle-fill" : "bi-info-circle-fill", "me-2")}${safe(message)}</div><button type="button" class="btn-close ${type === "warning" ? "" : "btn-close-white"} me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button></div>`;
-  toastRegion.replaceChildren(toastElement);
-  const toast = new bootstrap.Toast(toastElement, { delay: 3200 });
+  const closeClass = ["warning", "info"].includes(type) ? "" : "btn-close-white";
+  toastElement.innerHTML = `<div class="d-flex"><div class="toast-body">${icon(type === "success" ? "bi-check-circle-fill" : type === "warning" ? "bi-exclamation-triangle-fill" : "bi-info-circle-fill", "me-2")}${safe(message)}</div><button type="button" class="btn-close ${closeClass} me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button></div>`;
+  toastRegion.appendChild(toastElement);
+  const toast = new bootstrap.Toast(toastElement, { delay: 3800 });
   toastElement.addEventListener("hidden.bs.toast", () => toastElement.remove(), { once: true });
   toast.show();
+}
+
+function formatAlertTime(timestamp) {
+  try {
+    return new Intl.DateTimeFormat("es-PE", {
+      timeZone: "America/Lima",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).format(new Date(timestamp || Date.now()));
+  } catch {
+    return "";
+  }
+}
+
+function renderAlertsUI(state) {
+  const soundButton = document.getElementById("soundToggleButton");
+  if (soundButton) {
+    const enabled = Boolean(state.soundEnabled);
+    soundButton.setAttribute("aria-pressed", String(enabled));
+    soundButton.setAttribute("aria-label", enabled ? "Silenciar alertas de sonido" : "Activar alertas de sonido");
+    soundButton.title = enabled ? "Alertas sonoras activadas" : "Alertas sonoras silenciadas";
+    const iconEl = soundButton.querySelector("i");
+    if (iconEl) iconEl.className = `bi ${enabled ? "bi-volume-up-fill" : "bi-volume-mute-fill"}`;
+  }
+
+  const badge = document.getElementById("alertsUnreadBadge");
+  if (badge) {
+    const unread = Number(state.unreadCount) || 0;
+    badge.textContent = unread > 99 ? "99+" : String(unread);
+    badge.classList.toggle("d-none", unread <= 0);
+  }
+
+  const list = document.getElementById("alertsList");
+  if (list) {
+    if (!state.items?.length) {
+      list.innerHTML = '<div class="alerts-empty small text-secondary p-3 text-center">Sin alertas nuevas en este turno.</div>';
+    } else {
+      list.innerHTML = state.items.map((item) => {
+        const glyph = item.kind === "ready" ? "bi-check-circle-fill text-success" : item.kind === "warning" ? "bi-exclamation-triangle-fill text-danger" : "bi-receipt text-primary";
+        return `<button type="button" class="alert-item ${item.read ? "" : "is-unread"}" ${item.orderId ? `data-alert-order-id="${safe(item.orderId)}"` : ""}>
+          <i class="bi ${glyph} alert-item-icon" aria-hidden="true"></i>
+          <div class="alert-item-body">
+            <div class="d-flex justify-content-between gap-2"><strong>${safe(item.title)}</strong><small>${safe(formatAlertTime(item.createdAt))}</small></div>
+            <div class="small text-secondary">${safe(item.message)}</div>
+          </div>
+        </button>`;
+      }).join("");
+    }
+  }
+
+  const permBtn = document.getElementById("alertsBrowserPermButton");
+  if (permBtn) {
+    const perm = state.browserPermission;
+    if (perm === "unsupported") {
+      permBtn.classList.add("d-none");
+    } else if (perm === "granted") {
+      permBtn.classList.remove("d-none");
+      permBtn.disabled = true;
+      permBtn.innerHTML = '<i class="bi bi-check-circle me-1" aria-hidden="true"></i>Avisos activos';
+    } else if (perm === "denied") {
+      permBtn.classList.remove("d-none");
+      permBtn.disabled = false;
+      permBtn.innerHTML = '<i class="bi bi-bell-slash me-1" aria-hidden="true"></i>Avisos bloqueados';
+    } else {
+      permBtn.classList.remove("d-none");
+      permBtn.disabled = false;
+      permBtn.innerHTML = '<i class="bi bi-bell me-1" aria-hidden="true"></i>Activar avisos del navegador';
+    }
+  }
+}
+
+const notifications = createNotificationManager({ onChange: renderAlertsUI });
+
+function unsubscribeShiftRealtime() {
+  if (realtimeDebounceTimer) {
+    clearTimeout(realtimeDebounceTimer);
+    realtimeDebounceTimer = null;
+  }
+  if (shiftChannel && db) {
+    try {
+      if (typeof db.removeChannel === "function") db.removeChannel(shiftChannel);
+      else if (typeof shiftChannel.unsubscribe === "function") shiftChannel.unsubscribe();
+    } catch {}
+  }
+  shiftChannel = null;
+}
+
+function scheduleRealtimeRefresh() {
+  if (!model.sessionActive || document.visibilityState !== "visible") return;
+  if (realtimeDebounceTimer) clearTimeout(realtimeDebounceTimer);
+  realtimeDebounceTimer = setTimeout(async () => {
+    realtimeDebounceTimer = null;
+    if (!model.sessionActive || busy || liveRefreshing) return;
+    liveRefreshing = true;
+    try {
+      await refresh({ notifyOffline: false });
+      if (model.sessionActive && !shouldPauseDomRender()) {
+        renderPage();
+      }
+    } catch {
+      // Degradar silenciosamente si Realtime falla
+    } finally {
+      liveRefreshing = false;
+    }
+  }, 800);
+}
+
+function subscribeShiftRealtime() {
+  unsubscribeShiftRealtime();
+  if (!db || typeof db.channel !== "function" || !model.sessionActive) return;
+  try {
+    shiftChannel = db
+      .channel("shift-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "pedidos" }, scheduleRealtimeRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "incidencias" }, scheduleRealtimeRefresh)
+      .subscribe(() => {});
+  } catch {
+    shiftChannel = null;
+  }
 }
 
 function resetComanda() {
@@ -1126,8 +1604,9 @@ function sendComanda() {
     p_contacto: { cliente: draft.customer.trim(), direccion: channel === "delivery" ? draft.address.trim() : null, mesa: channel === "salon" ? draft.channel : null }
   };
   const queueOrderOffline = () => {
-    const op = { id: rpcArgs.p_id, rpcName: "registrar_pedido", args: rpcArgs, summary: `Nuevo pedido (${draft.channel})` };
-    enqueueOfflineOp(op);
+    const userId = profile?.usuario;
+    const op = { id: rpcArgs.p_id, rpcName: "registrar_pedido", args: rpcArgs, summary: `Nuevo pedido (${draft.channel})`, userId };
+    enqueueOfflineOp(op, undefined, userId);
     applyOfflineOpLocally(op);
     resetComanda();
     renderPage();
@@ -1207,9 +1686,14 @@ function login(roleId) {
   stationLink.href = "./?app=" + station;
   stationLink.lastChild.textContent = "App de " + station.charAt(0).toUpperCase() + station.slice(1);
   stageFilter = "";
+  kitchenFilter = "Activos";
+  activeOrdersFilter = "Todos";
   model.currentRole = roleId;
   model.currentPage = "dashboard";
   model.sessionActive = true;
+  prevSnapshot = captureShiftBaseline();
+  hasShiftBaseline = true;
+  subscribeShiftRealtime();
   document.body.classList.remove("login-mode");
   document.getElementById("loginScreen").classList.add("d-none");
   document.getElementById("appShell").classList.remove("d-none");
@@ -1217,8 +1701,16 @@ function login(roleId) {
 }
 
 function logout() {
-  profile=null;
+  const pendingForUser = profile?.usuario ? getOfflineQueue(undefined, profile.usuario).length : 0;
+  unsubscribeShiftRealtime();
+  hasShiftBaseline = false;
+  prevSnapshot = null;
+  profile = null;
   model.sessionActive = false;
+  if (typeof localStorage !== "undefined") {
+    try { localStorage.removeItem(SHIFT_CACHE_KEY); } catch {}
+  }
+  notifications.clear();
   Object.assign(model,{products:[],orders:[],users:[],inventory:[],sales:[],stockIncidents:[],deliveryIncidents:[],receipts:[],purchaseOrders:[]});
   document.getElementById("appContent").replaceChildren();
   model.currentRole = null;
@@ -1229,6 +1721,9 @@ function logout() {
   model.inventorySearch = "";
   model.comanda.category = "Todas";
   model.comanda.search = "";
+  kitchenFilter = "Activos";
+  activeOrdersFilter = "Todos";
+  updateSyncStatus();
   document.getElementById("appShell").classList.add("d-none");
   document.getElementById("loginScreen").classList.remove("d-none");
   document.body.classList.add("login-mode");
@@ -1238,6 +1733,9 @@ function logout() {
   document.getElementById("togglePassword").setAttribute("aria-label", "Mostrar contraseña");
   document.getElementById("togglePassword").setAttribute("aria-pressed", "false");
   clearLoginError();
+  if (pendingForUser > 0) {
+    showToast(`Cerraste sesión con ${pendingForUser} operación(es) pendiente(s) de sincronizar; quedan guardadas para tu usuario.`, "warning");
+  }
 }
 
 document.getElementById("loginForm").addEventListener("submit", async (event) => {
@@ -1302,7 +1800,7 @@ function openCollection(order) {
   dialog.dataset.orderId = order.id;
   dialog.querySelector("form").reset();
   clearInlineError(document.getElementById("paymentDialogError"));
-  document.getElementById("paymentSummary").textContent = order.id + " · " + order.customer + " · " + money(order.total);
+  document.getElementById("paymentSummary").textContent = `${formatOrderCode(order.id)} · ${formatCustomerName(order.customer)} · ${money(order.total)}`;
   dialog.showModal();
 }
 
@@ -1379,7 +1877,79 @@ document.addEventListener("click", (event) => {
   const reportOrder = event.target.closest("[data-report-order]");
   if (reportOrder) {
     model.currentIncidentOrderId = reportOrder.dataset.reportOrder;
-    document.getElementById("incidentOrderLabel").textContent = `Comanda #${model.currentIncidentOrderId}`;
+    document.getElementById("incidentOrderLabel").textContent = `Comanda ${formatOrderCode(model.currentIncidentOrderId)}`;
+  }
+  if (event.target.closest("#soundToggleButton")) {
+    const enabled = notifications.toggleSound();
+    showToast(enabled ? "Alertas sonoras activadas." : "Alertas sonoras silenciadas.", "info");
+    return;
+  }
+  if (event.target.closest("#alertsMarkReadButton")) {
+    notifications.markAllRead();
+    return;
+  }
+  if (event.target.closest("#alertsTestSoundButton")) {
+    notifications.testAlert();
+    showToast("Alerta de prueba reproducida.", "info");
+    return;
+  }
+  if (event.target.closest("#alertsBrowserPermButton")) {
+    notifications.requestBrowserPermission().then((perm) => {
+      if (perm === "granted") showToast("Avisos del navegador activados.", "success");
+      else if (perm === "denied") showToast("El navegador bloqueó las notificaciones. Habílitalas en la configuración del sitio.", "warning");
+      else if (perm === "unsupported") showToast("Este navegador no soporta notificaciones del sistema.", "warning");
+    });
+    return;
+  }
+  const alertItem = event.target.closest("[data-alert-order-id]");
+  if (alertItem && model.sessionActive) {
+    notifications.markAllRead();
+    if (role().pages.includes("orders")) {
+      model.currentPage = "orders";
+      renderPage();
+    }
+    return;
+  }
+  const kitchenFilterBtn = event.target.closest("[data-kitchen-filter]");
+  if (kitchenFilterBtn && model.sessionActive && model.currentRole === "cook") {
+    kitchenFilter = kitchenFilterBtn.dataset.kitchenFilter;
+    renderPage();
+    return;
+  }
+  const selectChannelBtn = event.target.closest("[data-select-channel]");
+  if (selectChannelBtn && model.sessionActive && ["admin", "waiter"].includes(model.currentRole)) {
+    const channel = selectChannelBtn.dataset.selectChannel;
+    model.comanda.channel = channel;
+    const channelSelect = document.getElementById("orderChannel");
+    if (channelSelect) channelSelect.value = channel;
+    const delivery = channel === "Delivery";
+    const addressField = document.getElementById("deliveryAddressField");
+    const addressInput = document.getElementById("deliveryAddress");
+    if (addressField) addressField.classList.toggle("d-none", !delivery);
+    if (addressInput) {
+      addressInput.required = delivery;
+      addressInput.classList.remove("is-invalid");
+    }
+    document.getElementById("comandaError")?.classList.add("d-none");
+    renderTableMap();
+    return;
+  }
+  const activeFilterBtn = event.target.closest("[data-active-order-filter]");
+  if (activeFilterBtn && model.sessionActive && ["admin", "waiter"].includes(model.currentRole)) {
+    activeOrdersFilter = activeFilterBtn.dataset.activeOrderFilter;
+    document.querySelectorAll("[data-active-order-filter]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn === activeFilterBtn));
+    });
+    renderActiveOrders();
+    return;
+  }
+  const noteChipBtn = event.target.closest("[data-note-chip]");
+  if (noteChipBtn) {
+    const item = model.comanda.items.find((entry) => entry.productId === noteChipBtn.dataset.productId);
+    if (!item) return;
+    item.note = toggleNoteChip(item.note, noteChipBtn.dataset.noteChip);
+    renderComanda();
+    return;
   }
   const kitchenAdvance = event.target.closest("[data-kitchen-advance]");
   if (kitchenAdvance) {
@@ -1438,6 +2008,7 @@ document.addEventListener("click", (event) => {
     if (cartItem) cartItem.quantity += 1;
     else model.comanda.items.push({ productId: product.id, quantity: 1, note: "" });
     renderComanda();
+    renderMenuProducts();
     return;
   }
   const cartChange = event.target.closest("[data-cart-change]");
@@ -1447,12 +2018,14 @@ document.addEventListener("click", (event) => {
     cartItem.quantity += Number(cartChange.dataset.cartChange);
     if (cartItem.quantity <= 0) model.comanda.items = model.comanda.items.filter((item) => item !== cartItem);
     renderComanda();
+    renderMenuProducts();
     return;
   }
   const removeCartItem = event.target.closest("[data-remove-cart-item]");
   if (removeCartItem) {
     model.comanda.items = model.comanda.items.filter((item) => item.productId !== removeCartItem.dataset.removeCartItem);
     renderComanda();
+    renderMenuProducts();
     return;
   }
   if (event.target.closest("#sendComandaButton")) {
@@ -1562,6 +2135,27 @@ document.addEventListener("change", (event) => {
     document.getElementById("deliveryAddress").required = delivery;
     document.getElementById("deliveryAddress").classList.remove("is-invalid");
     document.getElementById("comandaError").classList.add("d-none");
+    renderTableMap();
+  }
+  if (event.target.id === "toggleAccessibilityWidget" && model.sessionActive && model.currentRole === "admin") {
+    const toggle = event.target;
+    const checked = Boolean(toggle.checked);
+    toggle.disabled = true;
+    operation(async () => {
+      const saved = await updatePublicConfig(checked);
+      const nextValue = saved && typeof saved.showAccessibility === "boolean" ? saved.showAccessibility : checked;
+      model.publicConfig = { ...(model.publicConfig || {}), showAccessibility: nextValue };
+      syncAccessibilityWidget(nextValue);
+      toggle.checked = nextValue;
+      updateAccessibilityToggleLabel(nextValue);
+      showToast(nextValue ? "Botón flotante de accesibilidad activado en la web pública." : "Botón flotante de accesibilidad desactivado en la web pública.");
+    }, (err) => {
+      toggle.checked = !checked;
+      updateAccessibilityToggleLabel(!checked);
+      showToast(err.message || "No se pudo guardar la configuración pública.", "warning");
+    }).finally(() => {
+      toggle.disabled = false;
+    });
   }
 });
 
@@ -1574,7 +2168,7 @@ function updateClock() {
 document.getElementById("stockIncidentModal").addEventListener("show.bs.modal", () => {
   clearInlineError(document.getElementById("stockIncidentError"));
   document.getElementById("incidentOrderLabel").textContent = model.currentIncidentOrderId
-    ? `Comanda #${model.currentIncidentOrderId}`
+    ? `Comanda ${formatOrderCode(model.currentIncidentOrderId)}`
     : "Incidencia general de cocina";
 });
 
@@ -1629,10 +2223,11 @@ document.getElementById("stockIncidentModal").addEventListener("hidden.bs.modal"
 });
 
 let liveRefreshing = false;
-function shouldPauseAutoRefresh() {
-  return document.visibilityState !== "visible"
-    || busy
-    || liveRefreshing
+function shouldSkipBackgroundFetch() {
+  return document.visibilityState !== "visible" || busy || liveRefreshing;
+}
+function shouldPauseDomRender() {
+  return busy
     || model.comanda.items.length > 0
     || Boolean(model.comanda.editingOrderId)
     || Boolean(document.querySelector(".modal.show, dialog[open], .delivery-incident-form:not(.d-none)"))
@@ -1649,22 +2244,34 @@ document.getElementById("syncNowButton")?.addEventListener("click", () => {
   operation(() => syncOfflineQueue());
 });
 updateSyncStatus();
+renderAlertsUI(notifications.getState());
+syncAccessibilityWidget(Boolean(model.publicConfig?.showAccessibility));
+publicConfig()
+  .then((cfg) => {
+    if (!cfg) return;
+    model.publicConfig = cfg;
+    syncAccessibilityWidget(Boolean(cfg.showAccessibility));
+    const toggle = document.getElementById("toggleAccessibilityWidget");
+    if (toggle) {
+      toggle.checked = Boolean(cfg.showAccessibility);
+      updateAccessibilityToggleLabel(Boolean(cfg.showAccessibility));
+    }
+  })
+  .catch(() => {});
 
 updateClock();
 window.setInterval(updateClock, 1000);
 window.setInterval(async () => {
   if (!model.sessionActive) return;
   if (model.currentRole === "cook" && ["dashboard", "orders"].includes(model.currentPage)) updateKitchenWaitTimers();
-  if (typeof navigator !== "undefined" && navigator.onLine && getOfflineQueue().length > 0 && !busy && !syncingQueue) {
+  if (profile?.usuario && typeof navigator !== "undefined" && navigator.onLine && getOfflineQueue(undefined, profile.usuario).length > 0 && !busy && !syncingQueue) {
     await syncOfflineQueue({ silent: true });
   }
-  if (shouldPauseAutoRefresh()) return;
+  if (shouldSkipBackgroundFetch()) return;
   liveRefreshing = true;
   try {
     await refresh({ notifyOffline: false });
-    if (model.sessionActive && !busy && !model.comanda.items.length && !model.comanda.editingOrderId
-      && !document.querySelector(".modal.show, dialog[open], .delivery-incident-form:not(.d-none)")
-      && !document.activeElement?.matches("input, textarea, select")) {
+    if (model.sessionActive && !shouldPauseDomRender()) {
       renderPage();
     }
   } catch {
@@ -1672,18 +2279,19 @@ window.setInterval(async () => {
   } finally {
     liveRefreshing = false;
   }
-}, 30000);
+}, 10000);
 document.body.classList.add("login-mode");
 if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController || reloading) return;
-    if (!busy && !model.comanda.items.length && !model.comanda.editingOrderId && !document.querySelector(".modal.show, dialog[open]")) {
+    const hasPendingOps = getOfflineQueue(undefined, profile?.usuario).length > 0;
+    if (!model.sessionActive && !hasPendingOps && !busy && !model.comanda.items.length && !model.comanda.editingOrderId && !document.querySelector(".modal.show, dialog[open]")) {
       reloading = true;
       location.reload();
     } else {
-      showToast("Hay una nueva versión disponible. Recarga al terminar tu operación.", "info");
+      showToast("Hay una nueva versión disponible. Recarga cuando termines tu turno.", "info");
     }
   });
   navigator.serviceWorker.register("../sw.js", { updateViaCache: "none" })

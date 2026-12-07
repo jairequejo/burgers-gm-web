@@ -21,6 +21,7 @@ for (const [index, slide] of slides.entries()) {
 }
 
 function syncSelection() {
+  if (!track.clientWidth) return;
   const index = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
   if (index === activeIndex) return;
   activeIndex = index;

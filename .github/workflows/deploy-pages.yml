@@ -1,0 +1,53 @@
+name: Deploy static site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Assemble _site artifact
+        run: |
+          rm -rf _site
+          mkdir -p _site/assets/images
+          cp index.html panel.html manifest.webmanifest sw.js _site/
+          cp -r equipo _site/
+          cp -r assets/css assets/fonts assets/icons assets/js assets/vendor _site/assets/
+          cp -r assets/images/web _site/assets/images/
+          cp assets/images/carta-whatsapp.jpg assets/images/menu-qr.png _site/assets/images/
+          find _site -name 'desktop.ini' -delete
+          touch _site/.nojekyll
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,4 +1,4 @@
-const CACHE_NAME = "burgers-gm-menu-install-v1";
+const CACHE_NAME = "burgers-gm-v2";
 const stations = ["gerencia", "mesas", "cocina", "reparto"];
 
 const PRECACHE_URLS = [
@@ -9,14 +9,19 @@ const PRECACHE_URLS = [
   "./manifest.webmanifest",
   "./assets/js/portal-pwa.js",
   ...["equipo", ...stations].map(station => "./equipo/apps/" + station + ".webmanifest"),
-  ...["carta", ...stations].flatMap(station =>
-    ["192", "512", "maskable-512", "180"].map(size => "./assets/icons/pwa/" + station + "-" + size + ".png")
-  ),
   "./assets/css/menu.css",
   "./assets/css/panel.css",
+  "./assets/fonts/barlow-condensed-700.woff2",
+  "./assets/fonts/barlow-condensed-800.woff2",
+  "./assets/fonts/manrope-400-800.woff2",
+  "./assets/js/accessibility.js",
   "./assets/js/menu.js",
   "./assets/js/menu-install.js",
   "./assets/js/local-gallery.js",
+  "./assets/js/drink-images.js",
+  "./assets/js/meal-images.js",
+  "./assets/js/side-images.js",
+  "./assets/js/notifications.js",
   "./assets/js/panel.js",
   "./assets/js/database.js",
   "./assets/js/catalog.js",
@@ -26,7 +31,6 @@ const PRECACHE_URLS = [
   "./assets/js/offline-queue.js",
   "./assets/vendor/supabase-2.95.3.min.js",
   "./assets/vendor/write-excel-file-2.3.10.min.js",
-  "./assets/images/logo-burgers-gm.png",
   "./assets/images/web/logo.webp"
 ];
 
@@ -105,13 +109,19 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response && (response.ok || response.type === "opaque")) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+            return caches.open(CACHE_NAME)
+              .then((cache) => cache.put(request, copy))
+              .catch(() => {})
+              .then(() => response);
           }
           return response;
         })
         .catch(() => null);
 
-      if (cached) return cached;
+      if (cached) {
+        event.waitUntil(networkFetch);
+        return cached;
+      }
       return networkFetch.then((response) => response || Response.error());
     })
   );

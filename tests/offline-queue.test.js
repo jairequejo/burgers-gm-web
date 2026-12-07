@@ -109,3 +109,56 @@ test("flushOfflineQueue reporta errores permanentes de negocio sin detener la co
   assert.equal(result.failed.length, 1);
   assert.equal(result.failed[0].op.id, "x");
 });
+
+test("getOfflineQueue y enqueueOfflineOp aíslan operaciones por userId", () => {
+  const storage = createMemoryStorage();
+  enqueueOfflineOp({ id: "ord-1", rpcName: "avanzar_pedido", userId: "mesero-1" }, storage);
+  enqueueOfflineOp({ id: "ord-1", rpcName: "avanzar_pedido", userId: "cocina-1" }, storage);
+  const dupCocina = enqueueOfflineOp({ id: "ord-1", rpcName: "avanzar_pedido", userId: "cocina-1" }, storage);
+  enqueueOfflineOp({ id: "ord-2", rpcName: "registrar_pedido" }, storage);
+
+  assert.equal(dupCocina.added, false);
+  assert.equal(getOfflineQueue(storage).length, 3);
+  assert.equal(getOfflineQueue(storage, null).length, 3);
+  assert.equal(getOfflineQueue(storage, "mesero-1").length, 1);
+  assert.equal(getOfflineQueue(storage, "cocina-1").length, 1);
+  assert.equal(getOfflineQueue(storage)[2].userId, null);
+});
+
+test("flushOfflineQueue con userId no ejecuta ni borra operaciones de otros usuarios", async () => {
+  const storage = createMemoryStorage();
+  enqueueOfflineOp({ id: "m-1", rpcName: "registrar_pedido", args: { p_id: "m-1" }, userId: "mesero-1" }, storage);
+  enqueueOfflineOp({ id: "c-1", rpcName: "avanzar_pedido", args: { p_pedido: "m-1", p_destino: "preparando" }, userId: "cocina-1" }, storage);
+  enqueueOfflineOp({ id: "c-2", rpcName: "avanzar_pedido", args: { p_pedido: "m-2", p_destino: "listo" }, userId: "cocina-1" }, storage);
+  enqueueOfflineOp({ id: "m-2", rpcName: "cobrar_pedido", args: { p_pedido: "m-1", p_medio: "Efectivo" }, userId: "mesero-1" }, storage);
+  enqueueOfflineOp({ id: "legacy-1", rpcName: "registrar_pedido", args: { p_id: "legacy-1" } }, storage);
+
+  const executedByCook = [];
+  const cookResult = await flushOfflineQueue(async (op) => {
+    executedByCook.push(op.id);
+    if (op.id === "c-2") {
+      throw new TypeError("Failed to fetch");
+    }
+  }, { storage, userId: "cocina-1" });
+
+  assert.deepEqual(executedByCook, ["c-1", "c-2"]);
+  assert.equal(cookResult.synced, 1);
+  assert.equal(cookResult.remaining, 1);
+  assert.equal(cookResult.stoppedByNetwork, true);
+
+  assert.deepEqual(getOfflineQueue(storage, "mesero-1").map((op) => op.id), ["m-1", "m-2"]);
+  assert.deepEqual(getOfflineQueue(storage, "cocina-1").map((op) => op.id), ["c-2"]);
+  assert.deepEqual(getOfflineQueue(storage).map((op) => op.id), ["m-1", "c-2", "m-2", "legacy-1"]);
+
+  const executedByWaiter = [];
+  const waiterResult = await flushOfflineQueue(async (op) => {
+    executedByWaiter.push(op.id);
+  }, { storage, userId: "mesero-1" });
+
+  assert.deepEqual(executedByWaiter, ["m-1", "m-2"]);
+  assert.equal(waiterResult.synced, 2);
+  assert.equal(waiterResult.remaining, 0);
+  assert.equal(waiterResult.stoppedByNetwork, false);
+  assert.deepEqual(getOfflineQueue(storage, "cocina-1").map((op) => op.id), ["c-2"]);
+  assert.deepEqual(getOfflineQueue(storage).map((op) => op.id), ["c-2", "legacy-1"]);
+});

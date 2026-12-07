@@ -11,6 +11,8 @@ En el [SQL Editor del proyecto](https://supabase.com/dashboard/project/iydkuuvnv
 | 1 | [Operación del local](migrations/202611270001_operacion.sql) | Personal, pedidos, detalles, reparto, cobros, compras, recepciones, inventario, incidencias, historial y permisos por rol. |
 | 2 | [Productos de la carta](migrations/202611270002_carta.sql) | Los 90 productos de la carta del local. Cuatro precios quedan por confirmar. |
 | 3 | [Portal, imágenes y reportes](migrations/202611270003_portal.sql) | Descripciones y rutas de las fotos existentes, el bucket público `carta`, permisos de subida para administración y reportes por intervalo. Conserva los precios y disponibilidades ya editados. |
+| 4 | [Mejoras de operación y privacidad](migrations/202611280001_mejoras_operacion.sql) | Validación de nombres de cliente, edición segura de comandas con limpieza de canal y trazabilidad, visibilidad acotada a 24 horas para reparto, borrado de fotos por gerencia e índices por fecha. |
+| 5 | [Configuración pública y ajuste de RLS](migrations/202612070001_config_y_rls.sql) | Tabla `configuracion_local` y funciones `configuracion_publica` / `actualizar_configuracion` para activar el widget de accesibilidad desde administración, restricción de `pedidos` para mesero (activos o últimas 24 h), parsing seguro de coordenadas en `registrar_pedido` y permisos de `nombre_cliente_valido`. |
 
 Para identificar hasta dónde llegó una instalación, ejecuta:
 
@@ -25,7 +27,7 @@ Si existe la tabla, comprueba también `select count(*) from public.productos;` 
 
 1. Habilita el proveedor de correo y contraseña en **Authentication → Sign In / Providers**. Para un equipo administrado por el local, desactiva el registro abierto en la configuración de Auth.
 2. Abre [Authentication → Users](https://supabase.com/dashboard/project/iydkuuvnvazxuvfrgjvx/auth/users). En **Add user → Create new user**, ingresa el correo real y una contraseña distinta para cada trabajador. Si eres quien verifica la identidad y el correo del trabajador, puedes marcar **Auto Confirm User**.
-3. Para las cuatro cuentas acordadas del dominio `burgersgm.com`, ejecuta [Asignar el equipo del local](asignar_equipo.sql) en SQL Editor después de crear las cuatro. Al final verás sus correos, roles y estado. Para otros correos o para empezar con una sola cuenta, usa el bloque siguiente.
+3. Para asignar las cuatro cuentas del equipo de una vez, actualiza los correos de ejemplo en [Asignar el equipo del local](asignar_equipo.sql) por los correos reales registrados y ejecútalo en SQL Editor. Al final verás sus correos, roles y estado. Para empezar con una sola cuenta o asignar otra lista, usa el bloque siguiente.
 
 En el bloque siguiente cambia los cuatro correos y nombres por los que acabas de registrar. Ejecútalo en SQL Editor. Si solo tienes la cuenta de administración, conserva únicamente su fila dentro de `values`. Utiliza los roles tal como aparecen. El bloque revierte el lote si alguno de los correos aún no existe en Auth.
 

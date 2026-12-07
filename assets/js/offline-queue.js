@@ -11,7 +11,7 @@ function writeQueue(queue, storage) {
   store.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
 }
 
-export function getOfflineQueue(storage) {
+function readAllQueue(storage) {
   const store = resolveStorage(storage);
   if (!store) return [];
   try {
@@ -24,16 +24,24 @@ export function getOfflineQueue(storage) {
   }
 }
 
+export function getOfflineQueue(storage, userId = null) {
+  const queue = readAllQueue(storage);
+  return userId ? queue.filter((item) => item.userId === userId) : queue;
+}
+
 export function enqueueOfflineOp(op, storage) {
-  const queue = getOfflineQueue(storage);
+  const queue = readAllQueue(storage);
   const entry = {
     id: op.id,
     rpcName: op.rpcName,
     args: op.args ?? {},
     summary: op.summary || "",
+    userId: op.userId ?? null,
     createdAt: op.createdAt || new Date().toISOString()
   };
-  const exists = queue.some((item) => item.id === entry.id && item.rpcName === entry.rpcName);
+  const exists = queue.some((item) =>
+    item.id === entry.id && item.rpcName === entry.rpcName && (item.userId ?? null) === entry.userId
+  );
   if (exists) {
     return { added: false, queue };
   }
@@ -42,16 +50,25 @@ export function enqueueOfflineOp(op, storage) {
   return { added: true, queue: next };
 }
 
-export function removeOfflineOp(id, rpcName, storage) {
-  const queue = getOfflineQueue(storage);
-  const next = queue.filter((item) => !(item.id === id && item.rpcName === rpcName));
+export function removeOfflineOp(id, rpcName, storage, userId = undefined) {
+  const queue = readAllQueue(storage);
+  const next = queue.filter((item) => {
+    if (item.id !== id || item.rpcName !== rpcName) return true;
+    if (userId === undefined) return false;
+    return (item.userId ?? null) !== (userId ?? null);
+  });
   writeQueue(next, storage);
   return next;
 }
 
-export function clearOfflineQueue(storage) {
+export function clearOfflineQueue(storage, userId = null) {
   const store = resolveStorage(storage);
   if (!store) return;
+  if (userId) {
+    const remaining = readAllQueue(storage).filter((item) => item.userId !== userId);
+    writeQueue(remaining, storage);
+    return;
+  }
   if (typeof store.removeItem === "function") {
     store.removeItem(OFFLINE_QUEUE_KEY);
   } else {
@@ -75,28 +92,29 @@ function isDuplicateKeyError(error) {
   return code === "23505" || /duplicate key|23505/i.test(message);
 }
 
-export async function flushOfflineQueue(executor, { storage, onSynced } = {}) {
-  const queue = getOfflineQueue(storage);
+export async function flushOfflineQueue(executor, { storage, userId = null, onSynced } = {}) {
+  const queue = getOfflineQueue(storage, userId);
   let synced = 0;
   const failed = [];
   let stoppedByNetwork = false;
 
   for (const op of queue) {
+    const opOwner = userId ?? op.userId ?? null;
     try {
       await executor(op);
-      removeOfflineOp(op.id, op.rpcName, storage);
+      removeOfflineOp(op.id, op.rpcName, storage, opOwner);
       synced += 1;
       onSynced?.(op);
     } catch (error) {
       if (isDuplicateKeyError(error)) {
-        removeOfflineOp(op.id, op.rpcName, storage);
+        removeOfflineOp(op.id, op.rpcName, storage, opOwner);
         synced += 1;
         onSynced?.(op);
       } else if (isNetworkFailure(error)) {
         stoppedByNetwork = true;
         break;
       } else {
-        removeOfflineOp(op.id, op.rpcName, storage);
+        removeOfflineOp(op.id, op.rpcName, storage, opOwner);
         failed.push({ op, error });
       }
     }
@@ -104,7 +122,7 @@ export async function flushOfflineQueue(executor, { storage, onSynced } = {}) {
 
   return {
     synced,
-    remaining: getOfflineQueue(storage).length,
+    remaining: getOfflineQueue(storage, userId).length,
     failed,
     stoppedByNetwork
   };
